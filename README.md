@@ -118,6 +118,10 @@ go run ./cmd/api
 
 # Terminal 2 — Background worker pool
 go run ./cmd/worker
+
+# Terminal 3 — Frontend IDE (http://localhost:5173)
+npm --prefix frontend install
+npm --prefix frontend run dev
 ```
 
 ---
@@ -174,6 +178,6 @@ Modes:
 
 - [x] **Phase 1:** Core Docker sandbox engine (`python`, `cpp`, `java`, `go`), judge grader, unit tests, and 10/10 live `cmd/sandbox-test` verification
 - [x] **Phase 2:** Redis 7 queue + Pub/Sub, Gin REST API, race-free Gorilla WebSocket hub, and bounded goroutine worker pool
-- [ ] **Phase 3:** React + TypeScript + Vite + Tailwind + Monaco Editor 3-pane IDE (+ optional PostgreSQL persistence)
+- [x] **Phase 3:** React + TypeScript + Vite + Tailwind + Monaco Editor 3-pane IDE (+ optional PostgreSQL persistence next)
 - [ ] **Phase 4:** Container warm-pooling & live worker telemetry metrics
 
