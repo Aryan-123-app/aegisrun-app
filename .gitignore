@@ -1,0 +1,21 @@
+# Go build & local cache artifacts
+.gocache/
+bin/
+*.exe
+*.test
+*.out
+
+# Environment & secrets
+.env
+.env.*
+
+# Frontend dependencies & build
+frontend/node_modules/
+frontend/dist/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+

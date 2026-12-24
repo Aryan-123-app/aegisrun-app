@@ -1,0 +1,109 @@
+package models
+
+import "time"
+
+// Language identifies a supported sandbox execution runtime.
+type Language string
+
+const (
+	LanguagePython Language = "python"
+	LanguageCPP    Language = "cpp"
+	LanguageJava   Language = "java"
+	LanguageGo     Language = "go"
+)
+
+// Verdict represents the final grading outcome of a submission or test case.
+type Verdict string
+
+const (
+	VerdictPending             Verdict = "Pending"
+	VerdictAccepted            Verdict = "Accepted"
+	VerdictWrongAnswer         Verdict = "Wrong Answer"
+	VerdictTimeLimitExceeded   Verdict = "Time Limit Exceeded"
+	VerdictMemoryLimitExceeded Verdict = "Memory Limit Exceeded"
+	VerdictCompilationError    Verdict = "Compilation Error"
+	VerdictRuntimeError        Verdict = "Runtime Error"
+	VerdictInternalError       Verdict = "Internal Error"
+)
+
+// Submission represents a user's code execution request entering the platform.
+type Submission struct {
+	ID          string     `json:"id"`
+	ProblemID   string     `json:"problem_id,omitempty"`
+	Language    Language   `json:"language"`
+	SourceCode  string     `json:"source_code"`
+	TestCases   []TestCase `json:"test_cases,omitempty"`
+	CustomInput string     `json:"custom_input,omitempty"`
+	CreatedAt   time.Time  `json:"created_at"`
+}
+
+// TestCase defines a single stdin/expected-stdout pair for automated judging.
+type TestCase struct {
+	ID             int    `json:"id"`
+	Input          string `json:"input"`
+	ExpectedOutput string `json:"expected_output"`
+	Hidden         bool   `json:"hidden,omitempty"`
+}
+
+// ExecutionRequest specifies a single sandboxed compile-and-run operation.
+type ExecutionRequest struct {
+	Language       Language
+	SourceCode     string
+	Stdin          string
+	ExecTimeout    time.Duration
+	CompileTimeout time.Duration
+}
+
+// ExecutionResult captures raw outputs, exit status, and telemetry from one execution.
+type ExecutionResult struct {
+	Stdout            string `json:"stdout"`
+	Stderr            string `json:"stderr"`
+	ExitCode          int    `json:"exit_code"`
+	DurationMs        int64  `json:"duration_ms"`
+	CompileDurationMs int64  `json:"compile_duration_ms,omitempty"`
+	MemoryBytes       uint64 `json:"memory_bytes"`
+	TimedOut          bool   `json:"timed_out"`
+	OOMKilled         bool   `json:"oom_killed"`
+	CompileError      bool   `json:"compile_error"`
+	OutputTruncated   bool   `json:"output_truncated,omitempty"`
+}
+
+// TestCaseResult records the graded outcome of one test case.
+type TestCaseResult struct {
+	TestCaseID     int     `json:"test_case_id"`
+	Verdict        Verdict `json:"verdict"`
+	Passed         bool    `json:"passed"`
+	Hidden         bool    `json:"hidden,omitempty"`
+	Stdout         string  `json:"stdout,omitempty"`
+	Stderr         string  `json:"stderr,omitempty"`
+	ExpectedOutput string  `json:"expected_output,omitempty"`
+	ExitCode       int     `json:"exit_code"`
+	DurationMs     int64   `json:"duration_ms"`
+	MemoryBytes    uint64  `json:"memory_bytes"`
+}
+
+// JudgeResult aggregates compilation telemetry, verdict, and per-test results.
+type JudgeResult struct {
+	SubmissionID      string           `json:"submission_id,omitempty"`
+	Language          Language         `json:"language"`
+	Verdict           Verdict          `json:"verdict"`
+	PassedCount       int              `json:"passed_count"`
+	TotalCount        int              `json:"total_count"`
+	MaxDurationMs     int64            `json:"max_duration_ms"`
+	TotalDurationMs   int64            `json:"total_duration_ms"`
+	CompileDurationMs int64            `json:"compile_duration_ms,omitempty"`
+	PeakMemoryBytes   uint64           `json:"peak_memory_bytes"`
+	CompileOutput     string           `json:"compile_output,omitempty"`
+	ErrorMessage      string           `json:"error_message,omitempty"`
+	TestResults       []TestCaseResult `json:"test_results,omitempty"`
+}
+
+// StatusEvent represents a real-time lifecycle update for Phase 2 Redis Pub/Sub and WebSockets.
+type StatusEvent struct {
+	JobID     string       `json:"job_id"`
+	Stage     string       `json:"stage"`
+	Message   string       `json:"message,omitempty"`
+	Timestamp time.Time    `json:"timestamp"`
+	Result    *JudgeResult `json:"result,omitempty"`
+}
+
