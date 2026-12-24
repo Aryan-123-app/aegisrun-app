@@ -18,9 +18,9 @@ func TestGetLanguageSpec(t *testing.T) {
 	}{
 		{models.LanguagePython, "python:3.11-alpine", false, false},
 		{"  PYTHON  ", "python:3.11-alpine", false, false},
-		{models.LanguageCPP, "gcc:13-alpine", true, false},
+		{models.LanguageCPP, "gcc:13-bookworm", true, false},
 		{models.LanguageJava, "eclipse-temurin:17-alpine", true, false},
-		{models.LanguageGo, "golang:1.22-alpine", true, false},
+		{models.LanguageGo, "aegisrun-go:1.22-alpine", true, false},
 		{"ruby", "", false, true},
 		{"", "", false, true},
 	}
@@ -96,7 +96,7 @@ func TestBuildContainerAndHostSecurityConfig(t *testing.T) {
 	if cCfg.Tty {
 		t.Error("Tty must be false so stdcopy.StdCopy can demultiplex stdout/stderr")
 	}
-	if cCfg.Image != "gcc:13-alpine" {
+	if cCfg.Image != "gcc:13-bookworm" {
 		t.Errorf("unexpected image: %s", cCfg.Image)
 	}
 

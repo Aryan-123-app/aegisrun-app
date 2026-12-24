@@ -39,7 +39,7 @@ var supportedLanguages = map[models.Language]LanguageSpec{
 	},
 	models.LanguageCPP: {
 		Language:       models.LanguageCPP,
-		Image:          "gcc:13-alpine",
+		Image:          "gcc:13-bookworm",
 		SourcePath:     "/tmp/solution.cpp",
 		BinaryPath:     "/tmp/solution",
 		RequiresBuild:  true,
@@ -57,11 +57,11 @@ var supportedLanguages = map[models.Language]LanguageSpec{
 	},
 	models.LanguageGo: {
 		Language:       models.LanguageGo,
-		Image:          "golang:1.22-alpine",
+		Image:          "aegisrun-go:1.22-alpine",
 		SourcePath:     "/tmp/solution.go",
 		BinaryPath:     "/tmp/solution",
 		RequiresBuild:  true,
-		CompileCommand: "CGO_ENABLED=0 GOMAXPROCS=1 GOCACHE=/tmp/go-cache go build -p 1 -o /tmp/solution /tmp/solution.go",
+		CompileCommand: "CGO_ENABLED=0 GOMAXPROCS=1 go build -p 1 -o /tmp/solution /tmp/solution.go",
 		RunCommand:     "/tmp/solution",
 	},
 }

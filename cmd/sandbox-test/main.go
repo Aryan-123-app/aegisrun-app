@@ -35,9 +35,9 @@ func main() {
 		fmt.Fprintf(os.Stderr, "[FATAL] %v\n", err)
 		fmt.Fprintln(os.Stderr, "Ensure Docker Desktop / Engine is running and pull the required images:")
 		fmt.Fprintln(os.Stderr, "  docker pull python:3.11-alpine")
-		fmt.Fprintln(os.Stderr, "  docker pull gcc:13-alpine")
+		fmt.Fprintln(os.Stderr, "  docker pull gcc:13-bookworm")
 		fmt.Fprintln(os.Stderr, "  docker pull eclipse-temurin:17-alpine")
-		fmt.Fprintln(os.Stderr, "  docker pull golang:1.22-alpine")
+		fmt.Fprintln(os.Stderr, "  docker build -t aegisrun-go:1.22-alpine -f docker/go-sandbox.Dockerfile docker")
 		os.Exit(1)
 	}
 
