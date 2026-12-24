@@ -17,6 +17,7 @@ type Verdict string
 
 const (
 	VerdictPending             Verdict = "Pending"
+	VerdictExecuted            Verdict = "Executed"
 	VerdictAccepted            Verdict = "Accepted"
 	VerdictWrongAnswer         Verdict = "Wrong Answer"
 	VerdictTimeLimitExceeded   Verdict = "Time Limit Exceeded"
@@ -26,15 +27,44 @@ const (
 	VerdictInternalError       Verdict = "Internal Error"
 )
 
+// SubmissionMode controls whether a submission runs sample tests, all hidden tests, or custom stdin.
+type SubmissionMode string
+
+const (
+	ModeRun    SubmissionMode = "run"
+	ModeSubmit SubmissionMode = "submit"
+	ModeCustom SubmissionMode = "custom"
+)
+
 // Submission represents a user's code execution request entering the platform.
 type Submission struct {
-	ID          string     `json:"id"`
-	ProblemID   string     `json:"problem_id,omitempty"`
-	Language    Language   `json:"language"`
-	SourceCode  string     `json:"source_code"`
-	TestCases   []TestCase `json:"test_cases,omitempty"`
-	CustomInput string     `json:"custom_input,omitempty"`
-	CreatedAt   time.Time  `json:"created_at"`
+	ID          string         `json:"id"`
+	ProblemID   string         `json:"problem_id,omitempty"`
+	Mode        SubmissionMode `json:"mode,omitempty"`
+	Language    Language       `json:"language"`
+	SourceCode  string         `json:"source_code"`
+	TestCases   []TestCase     `json:"test_cases,omitempty"`
+	CustomInput string         `json:"custom_input,omitempty"`
+	CreatedAt   time.Time      `json:"created_at"`
+}
+
+// Problem describes a coding challenge served by GET /api/problems (in-memory in Phase 2, Postgres in Phase 3).
+type Problem struct {
+	ID          string              `json:"id"`
+	Title       string              `json:"title"`
+	Difficulty  string              `json:"difficulty"`
+	Description string              `json:"description"`
+	Constraints []string            `json:"constraints,omitempty"`
+	Examples    []ProblemExample    `json:"examples,omitempty"`
+	StarterCode map[Language]string `json:"starter_code"`
+	TestCases   []TestCase          `json:"test_cases,omitempty"`
+}
+
+// ProblemExample represents a human-readable sample I/O block displayed in the IDE.
+type ProblemExample struct {
+	Input       string `json:"input"`
+	Output      string `json:"output"`
+	Explanation string `json:"explanation,omitempty"`
 }
 
 // TestCase defines a single stdin/expected-stdout pair for automated judging.
@@ -98,11 +128,12 @@ type JudgeResult struct {
 	TestResults       []TestCaseResult `json:"test_results,omitempty"`
 }
 
-// StatusEvent represents a real-time lifecycle update for Phase 2 Redis Pub/Sub and WebSockets.
+// StatusEvent represents a real-time lifecycle update for Redis Pub/Sub and WebSockets.
 type StatusEvent struct {
 	JobID     string       `json:"job_id"`
 	Stage     string       `json:"stage"`
 	Message   string       `json:"message,omitempty"`
+	Terminal  bool         `json:"terminal,omitempty"`
 	Timestamp time.Time    `json:"timestamp"`
 	Result    *JudgeResult `json:"result,omitempty"`
 }
