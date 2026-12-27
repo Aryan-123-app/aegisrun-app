@@ -96,9 +96,35 @@ export interface HistoryEntry {
   problem_title: string;
   language: Language;
   mode: SubmissionMode;
+  source_code: string;
   result: JudgeResult;
   events: StatusEvent[];
   created_at: string;
+}
+
+export interface CustomTestcase {
+  id: string;
+  label: string;
+  input: string;
+  expected?: string;
+  isSample?: boolean;
+}
+
+export interface EditorSettings {
+  fontSize: number;
+  tabSize: number;
+  wordWrap: 'off' | 'on';
+  minimap: boolean;
+  lineNumbers: 'on' | 'off';
+  fontLigatures: boolean;
+  snowfall: boolean;
+}
+
+export interface ToastMessage {
+  id: string;
+  title: string;
+  description?: string;
+  tone: 'info' | 'success' | 'warning' | 'error';
 }
 
 export interface LanguageMeta {
@@ -108,12 +134,12 @@ export interface LanguageMeta {
   filename: string;
   monacoId: string;
   image: string;
+  dotColor: string;
 }
 
 export const LANGUAGES: LanguageMeta[] = [
-  { id: 'python', label: 'Python', version: '3.11', filename: 'solution.py', monacoId: 'python', image: 'python:3.11-alpine' },
-  { id: 'cpp', label: 'C++', version: '17', filename: 'solution.cpp', monacoId: 'cpp', image: 'gcc:13-bookworm' },
-  { id: 'java', label: 'Java', version: '17', filename: 'Main.java', monacoId: 'java', image: 'eclipse-temurin:17-alpine' },
-  { id: 'go', label: 'Go', version: '1.22', filename: 'solution.go', monacoId: 'go', image: 'aegisrun-go:1.22-alpine' },
+  { id: 'python', label: 'Python', version: '3.11', filename: 'solution.py', monacoId: 'python', image: 'python:3.11-alpine', dotColor: 'bg-sky-400' },
+  { id: 'cpp', label: 'C++', version: '17', filename: 'solution.cpp', monacoId: 'cpp', image: 'gcc:13-bookworm', dotColor: 'bg-indigo-400' },
+  { id: 'java', label: 'Java', version: '17', filename: 'Main.java', monacoId: 'java', image: 'eclipse-temurin:17-alpine', dotColor: 'bg-amber-400' },
+  { id: 'go', label: 'Go', version: '1.22', filename: 'solution.go', monacoId: 'go', image: 'aegisrun-go:1.22-alpine', dotColor: 'bg-cyan-400' },
 ];
-

@@ -8,15 +8,28 @@
   #root {
     height: 100%;
     overflow: hidden;
-    background-color: #080b10;
-    color: #e2e8f0;
+    background-color: #0b0c0e;
+    color: #eceef2;
   }
 }
 
-/* Crisp custom dark scrollbars */
+/* Whisper-quiet precision IDE atmosphere (zero distraction) */
+.ide-canvas {
+  background-color: #0b0c0e;
+  background-image:
+    radial-gradient(ellipse 80% 50% at 50% -10%, rgba(34, 211, 238, 0.055), transparent 60%),
+    radial-gradient(ellipse 60% 40% at 85% 100%, rgba(16, 185, 129, 0.04), transparent 65%);
+}
+
+/* Floating rounded card pane matching LeetCode's elevated workspace */
+.ide-pane {
+  @apply rounded-[10px] border border-obsidian-700/80 bg-obsidian-875 shadow-pane overflow-hidden;
+}
+
+/* Subtle custom dark scrollbars */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
 }
 
 ::-webkit-scrollbar-track {
@@ -24,11 +37,50 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #1e293b;
+  background: #2f333d;
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #334155;
+  background: #424756;
 }
 
+/* Smooth splitter grip indicator */
+.splitter-v:hover::after,
+.splitter-h:hover::after {
+  opacity: 1;
+}
+
+.splitter-v {
+  position: relative;
+}
+.splitter-v::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 3px;
+  height: 36px;
+  border-radius: 999px;
+  background: rgba(34, 211, 238, 0.7);
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+
+.splitter-h {
+  position: relative;
+}
+.splitter-h::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  height: 3px;
+  width: 36px;
+  border-radius: 999px;
+  background: rgba(34, 211, 238, 0.7);
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
