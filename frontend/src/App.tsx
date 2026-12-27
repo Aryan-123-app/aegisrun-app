@@ -34,7 +34,7 @@ import {
 const DRAFT_KEY = 'aegisrun.drafts.v2';
 const SOLVED_KEY = 'aegisrun.solved.v1';
 const STARRED_KEY = 'aegisrun.starred.v1';
-const HISTORY_KEY = 'aegisrun.history.v1';
+const HISTORY_KEY = 'aegisrun.history.v2';
 const SETTINGS_KEY = 'aegisrun.settings.v1';
 
 const DEFAULT_SETTINGS: EditorSettings = {
@@ -158,6 +158,11 @@ export default function App() {
   }, []);
 
   useEffect(() => cleanupStreams, [cleanupStreams]);
+
+  // Remove legacy v1 submission history once so old Run entries are cleared cleanly.
+  useEffect(() => {
+    try { localStorage.removeItem('aegisrun.history.v1'); } catch { /* ignore */ }
+  }, []);
 
   // Persist user data locally
   useEffect(() => {
@@ -373,7 +378,7 @@ export default function App() {
               pushToast(verdict, 'warning');
             }
 
-            if (!overrides?.label) {
+            if (mode === 'submit' && !overrides?.label) {
               setHistory((prev) => [
                 {
                   job_id: evt.job_id,
@@ -620,6 +625,11 @@ export default function App() {
                 pushToast('Solution loaded into editor', 'info', lang.toUpperCase());
               }}
               onCompareHistory={(entry) => setDiffEntry(entry)}
+              onClearHistory={() => {
+                setHistory([]);
+                try { localStorage.removeItem(HISTORY_KEY); } catch { /* ignore */ }
+                pushToast('Submissions cleared', 'info');
+              }}
               onOpenShortcuts={() => {
                 setSettingsMode('shortcuts');
                 setSettingsOpen(true);

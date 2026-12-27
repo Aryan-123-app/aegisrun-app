@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"aegisrun/internal/models"
@@ -57,8 +58,14 @@ func (c VercelConfig) withDefaults() VercelConfig {
 }
 
 // VercelRunner executes submissions inside ephemeral Vercel Sandbox Firecracker microVMs.
+// It caches per-language toolchain snapshots after the first C++/Java/Go install so
+// subsequent runs boot a fresh isolated microVM in ~1–2s instead of reinstalling packages.
 type VercelRunner struct {
 	cfg VercelConfig
+
+	snapMu       sync.RWMutex
+	snapshots    map[models.Language]string
+	snapBuildMu  map[models.Language]*sync.Mutex
 }
 
 // NewVercelRunner constructs a Vercel Sandbox runner.
@@ -67,10 +74,45 @@ func NewVercelRunner(cfg VercelConfig) (*VercelRunner, error) {
 	if strings.TrimSpace(cfg.Token) == "" {
 		return nil, errors.New("VERCEL_TOKEN is required when SANDBOX_DRIVER=vercel")
 	}
-	return &VercelRunner{cfg: cfg}, nil
+	return &VercelRunner{
+		cfg:       cfg,
+		snapshots: make(map[models.Language]string),
+		snapBuildMu: map[models.Language]*sync.Mutex{
+			models.LanguageCPP:  {},
+			models.LanguageJava: {},
+			models.LanguageGo:   {},
+		},
+	}, nil
 }
 
 func (v *VercelRunner) Close() error { return nil }
+
+func (v *VercelRunner) getSnapshot(lang models.Language) string {
+	if v.cfg.SnapshotID != "" {
+		return v.cfg.SnapshotID
+	}
+	v.snapMu.RLock()
+	defer v.snapMu.RUnlock()
+	return v.snapshots[lang]
+}
+
+func (v *VercelRunner) setSnapshot(lang models.Language, snapID string) {
+	if snapID == "" {
+		return
+	}
+	v.snapMu.Lock()
+	v.snapshots[lang] = snapID
+	v.snapMu.Unlock()
+}
+
+func (v *VercelRunner) clearSnapshot(lang models.Language) {
+	if v.cfg.SnapshotID != "" {
+		return
+	}
+	v.snapMu.Lock()
+	delete(v.snapshots, lang)
+	v.snapMu.Unlock()
+}
 
 func (v *VercelRunner) endpoint(path string, extra url.Values) string {
 	q := url.Values{}
@@ -136,17 +178,17 @@ type vercelSessionCreateResp struct {
 	} `json:"sandbox"`
 }
 
-func (v *VercelRunner) createSession(ctx context.Context, timeout time.Duration) (string, error) {
+func (v *VercelRunner) createSession(ctx context.Context, timeout time.Duration, snapshotID string) (string, error) {
 	payload := map[string]any{
 		"timeout": timeout.Milliseconds(),
 	}
 	if v.cfg.ProjectID != "" {
 		payload["projectId"] = v.cfg.ProjectID
 	}
-	if v.cfg.SnapshotID != "" {
+	if snapshotID != "" {
 		payload["source"] = map[string]any{
 			"type":       "snapshot",
-			"snapshotId": v.cfg.SnapshotID,
+			"snapshotId": snapshotID,
 		}
 	} else {
 		payload["runtime"] = v.cfg.Runtime
@@ -164,6 +206,22 @@ func (v *VercelRunner) createSession(ctx context.Context, timeout time.Duration)
 		return "", errors.New("vercel sandbox returned empty session id")
 	}
 	return id, nil
+}
+
+type vercelSnapshotResp struct {
+	Snapshot struct {
+		ID string `json:"id"`
+	} `json:"snapshot"`
+}
+
+func (v *VercelRunner) trySnapshotSession(sessionID string) string {
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	var resp vercelSnapshotResp
+	if err := v.doJSON(ctx, http.MethodPost, v.endpoint("/v2/sandboxes/sessions/"+sessionID+"/snapshot", nil), map[string]any{}, &resp); err != nil {
+		return ""
+	}
+	return resp.Snapshot.ID
 }
 
 func (v *VercelRunner) stopSession(sessionID string) {
@@ -196,6 +254,7 @@ func (v *VercelRunner) runCmd(
 	args []string,
 	sudo bool,
 	timeout time.Duration,
+	skipLogsOnSuccess bool,
 ) (models.ExecutionResult, error) {
 	start := time.Now()
 	createBody := map[string]any{
@@ -245,6 +304,13 @@ func (v *VercelRunner) runCmd(
 	}
 	if dMs, ok := parseFlexibleInt(waited.Command.DurationMs); ok && dMs > 0 {
 		elapsedMs = int64(dMs)
+	}
+
+	if skipLogsOnSuccess && exitCode == 0 {
+		return models.ExecutionResult{
+			ExitCode:   0,
+			DurationMs: elapsedMs,
+		}, nil
 	}
 
 	stdout, stderr, truncated, logErr := v.fetchLogs(sessionID, cmdID)
@@ -395,17 +461,34 @@ func (v *VercelRunner) ExecuteBatch(ctx context.Context, lang models.Language, s
 		sessionTTL = 180 * time.Second
 	}
 
-	sessionID, err := v.createSession(ctx, sessionTTL)
+	// Use cached warm snapshot for compiled languages when available (skips dnf install completely!).
+	snapshotID := ""
+	usedCachedSnapshot := false
+	if spec.RequiresBuild {
+		snapshotID = v.getSnapshot(spec.Language)
+		usedCachedSnapshot = snapshotID != ""
+	} else if v.cfg.SnapshotID != "" {
+		snapshotID = v.cfg.SnapshotID
+	}
+
+	sessionID, err := v.createSession(ctx, sessionTTL, snapshotID)
+	if err != nil && usedCachedSnapshot {
+		// Stale/expired snapshot — drop it and boot cleanly from base runtime.
+		v.clearSnapshot(spec.Language)
+		usedCachedSnapshot = false
+		sessionID, err = v.createSession(ctx, sessionTTL, "")
+	}
 	if err != nil {
 		return nil, err
 	}
 	// Guaranteed cleanup using fresh context.Background() so microVMs never linger or burn quota.
 	defer v.stopSession(sessionID)
 
-	// Ensure language toolchain exists when not using a pre-baked snapshot.
-	if spec.RequiresBuild {
-		if ensure := toolchainEnsureCmd(spec.Language); ensure != "" {
-			ensureRes, err := v.runCmd(ctx, sessionID, "sh", []string{"-c", ensure}, true, 90*time.Second)
+	// Ensure language toolchain exists only when not booted from a cached/configured snapshot.
+	if spec.RequiresBuild && !usedCachedSnapshot {
+		ensure := toolchainEnsureCmd(spec.Language)
+		if ensure != "" {
+			ensureRes, err := v.runCmd(ctx, sessionID, "sh", []string{"-c", ensure}, true, 90*time.Second, true)
 			if err != nil {
 				return nil, fmt.Errorf("install %s toolchain: %w", spec.Language, err)
 			}
@@ -416,30 +499,33 @@ func (v *VercelRunner) ExecuteBatch(ctx context.Context, lang models.Language, s
 				}
 				return nil, fmt.Errorf("install %s toolchain failed (exit %d): %s", spec.Language, ensureRes.ExitCode, detail)
 			}
+			// Best-effort snapshot right after installing toolchain (before writing user code!)
+			// so all future runs boot directly from a warm snapshot instead of reinstalling packages.
+			if mu, ok := v.snapBuildMu[spec.Language]; ok && v.getSnapshot(spec.Language) == "" {
+				if mu.TryLock() {
+					if v.getSnapshot(spec.Language) == "" {
+						if newSnap := v.trySnapshotSession(sessionID); newSnap != "" {
+							v.setSnapshot(spec.Language, newSnap)
+						}
+					}
+					mu.Unlock()
+				}
+			}
 		}
-	}
-
-	// Inject source code via Base64 (prevents shell injection).
-	writeCmd := BuildWriteSourceCmd(spec, sourceCode)
-	writeRes, err := v.runCmd(ctx, sessionID, writeCmd[0], writeCmd[1:], false, 10*time.Second)
-	if err != nil {
-		return nil, fmt.Errorf("write source code: %w", err)
-	}
-	if writeRes.TimedOut || writeRes.ExitCode != 0 {
-		return nil, fmt.Errorf("failed to write source (exit %d): %s", writeRes.ExitCode, strings.TrimSpace(writeRes.Stderr))
 	}
 
 	result := &BatchResult{
 		Results: make([]models.ExecutionResult, 0, len(stdins)),
 	}
 
+	// Combine writeSource + compile into ONE HTTP round-trip for compiled languages.
+	writeSnippet := buildWriteFileShellCmd(sourceCode, spec.SourcePath)
 	if spec.RequiresBuild {
-		// Give cloud microVMs a bit more headroom for first-run javac / go build.
 		if compileTimeout < 12*time.Second {
 			compileTimeout = 12 * time.Second
 		}
-		compileCmd := BuildCompileCmd(spec)
-		compileRes, err := v.runCmd(ctx, sessionID, compileCmd[0], compileCmd[1:], false, compileTimeout)
+		combined := fmt.Sprintf("%s && %s", writeSnippet, spec.CompileCommand)
+		compileRes, err := v.runCmd(ctx, sessionID, "sh", []string{"-c", combined}, false, compileTimeout, true)
 		if err != nil {
 			return nil, fmt.Errorf("compile step: %w", err)
 		}
@@ -459,11 +545,20 @@ func (v *VercelRunner) ExecuteBatch(ctx context.Context, lang models.Language, s
 			result.CompileOutput = out
 			return result, nil
 		}
+	} else {
+		// For Python, run writeSource with skipLogsOnSuccess to save a log fetch round-trip.
+		writeRes, err := v.runCmd(ctx, sessionID, "sh", []string{"-c", writeSnippet}, false, 10*time.Second, true)
+		if err != nil {
+			return nil, fmt.Errorf("write source code: %w", err)
+		}
+		if writeRes.TimedOut || writeRes.ExitCode != 0 {
+			return nil, fmt.Errorf("failed to write source (exit %d): %s", writeRes.ExitCode, strings.TrimSpace(writeRes.Stderr))
+		}
 	}
 
 	for i, stdin := range stdins {
 		runCmd := BuildRunCmd(spec, stdin)
-		execRes, err := v.runCmd(ctx, sessionID, runCmd[0], runCmd[1:], false, execTimeout)
+		execRes, err := v.runCmd(ctx, sessionID, runCmd[0], runCmd[1:], false, execTimeout, false)
 		if err != nil {
 			return nil, fmt.Errorf("execute test input %d: %w", i+1, err)
 		}
@@ -478,4 +573,3 @@ func (v *VercelRunner) ExecuteBatch(ctx context.Context, lang models.Language, s
 
 	return result, nil
 }
-

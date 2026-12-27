@@ -20,6 +20,7 @@ import {
   Star,
   Tag,
   Terminal,
+  Trash2,
 } from 'lucide-react';
 import { formatMB, formatTime } from '../api';
 import { PROBLEM_EXTRAS } from '../data/presets';
@@ -45,6 +46,7 @@ interface ProblemPaneProps {
   onRestoreCode: (entry: HistoryEntry) => void;
   onLoadSolution: (lang: Language, code: string) => void;
   onCompareHistory: (entry: HistoryEntry) => void;
+  onClearHistory: () => void;
   onOpenShortcuts: () => void;
 }
 
@@ -116,6 +118,7 @@ export function ProblemPane({
   onRestoreCode,
   onLoadSolution,
   onCompareHistory,
+  onClearHistory,
   onOpenShortcuts,
 }: ProblemPaneProps) {
   const [tab, setTab] = useState<'description' | 'editorial' | 'submissions'>('description');
@@ -539,25 +542,36 @@ export function ProblemPane({
         {/* SUBMISSIONS TAB */}
         {!loading && !error && tab === 'submissions' && (
           <div className="space-y-3 animate-fade-up">
-            {/* Verdict Filters */}
+            {/* Verdict Filters + Clear All */}
             {problemHistory.length > 0 && (
-              <div className="flex items-center gap-1.5 flex-wrap">
-                {(['ALL', 'Accepted', 'Wrong Answer', 'Time Limit Exceeded', 'Compilation Error'] as const).map(
-                  (f) => (
-                    <button
-                      key={f}
-                      type="button"
-                      onClick={() => setVerdictFilter(f)}
-                      className={`px-2 py-1 rounded-md text-[10.5px] font-medium border transition ${
-                        verdictFilter === f
-                          ? 'bg-cyan-500/15 text-cyan-300 border-cyan-500/35'
-                          : 'bg-obsidian-850 text-slate-400 border-obsidian-700 hover:text-slate-200'
-                      }`}
-                    >
-                      {f === 'ALL' ? `All (${problemHistory.length})` : f}
-                    </button>
-                  ),
-                )}
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {(['ALL', 'Accepted', 'Wrong Answer', 'Time Limit Exceeded', 'Compilation Error'] as const).map(
+                    (f) => (
+                      <button
+                        key={f}
+                        type="button"
+                        onClick={() => setVerdictFilter(f)}
+                        className={`px-2 py-1 rounded-md text-[10.5px] font-medium border transition ${
+                          verdictFilter === f
+                            ? 'bg-cyan-500/15 text-cyan-300 border-cyan-500/35'
+                            : 'bg-obsidian-850 text-slate-400 border-obsidian-700 hover:text-slate-200'
+                        }`}
+                      >
+                        {f === 'ALL' ? `All (${problemHistory.length})` : f}
+                      </button>
+                    ),
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={onClearHistory}
+                  title="Clear all saved submissions"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10.5px] font-medium text-slate-400 hover:text-rose-300 hover:bg-rose-500/10 border border-obsidian-700 hover:border-rose-500/30 transition"
+                >
+                  <Trash2 className="w-3 h-3" />
+                  Clear
+                </button>
               </div>
             )}
 
@@ -566,7 +580,7 @@ export function ProblemPane({
                 <History className="w-7 h-7 mx-auto text-obsidian-600" />
                 <div>
                   {problemHistory.length === 0
-                    ? 'No submissions in this session yet.'
+                    ? 'No submissions yet — only Submit clicks are saved here.'
                     : 'No submissions match the selected filter.'}
                 </div>
               </div>
