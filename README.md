@@ -174,18 +174,23 @@ Modes:
 
 ---
 
-## Free 24/7 Cloud Deploy (Render + Vercel, Zero SSH)
+## Free 24/7 Cloud Deploy (Render + Vercel, Zero SSH, Zero Judge0)
 
-AegisRun supports a **Redis-free, Docker-socket-free cloud mode** (`QUEUE_DRIVER=memory`, `SANDBOX_DRIVER=judge0`, `EMBEDDED_WORKER=true`) while preserving the full Redis + Docker sandbox architecture for local and VPS deployments.
+AegisRun supports a **Redis-free, Docker-socket-free cloud mode** (`QUEUE_DRIVER=memory`, `SANDBOX_DRIVER=vercel`, `EMBEDDED_WORKER=true`) running user code inside **Vercel Sandbox Firecracker microVMs** (free Hobby quota), while preserving the full Redis + Docker sandbox architecture for local and VPS deployments.
 
-1. **Deploy the Backend on [Render](https://render.com) (Free):**
+1. **Create a Vercel Token:**
+   - Go to **vercel.com → Settings → Tokens** → create a token (`VERCEL_TOKEN`).
+   - Optionally grab your **Project ID** (`VERCEL_PROJECT_ID`, from Vercel project *Settings → General*).
+2. **Deploy the Backend on [Render](https://render.com) (Free):**
    - Connect your GitHub repo → **New → Blueprint** → Render reads [`render.yaml`](render.yaml) automatically.
+   - Enter `VERCEL_TOKEN` (and `VERCEL_PROJECT_ID` if required; leave `VERCEL_TEAM_ID` blank for personal Hobby accounts).
    - Click **Apply** and copy your live backend URL (e.g., `https://aegisrun-api.onrender.com`).
-   - *(Optional)* Add a free RapidAPI key as `JUDGE0_API_KEY` (and set `JUDGE0_URL=https://judge0-ce.p.rapidapi.com`) if the public `ce.judge0.com` instance rate-limits requests.
-2. **Deploy the Frontend on [Vercel](https://vercel.com) (Free):**
+3. **Deploy the Frontend on [Vercel](https://vercel.com) (Free):**
    - Import the same GitHub repo → set **Root Directory** to `frontend`.
    - Add environment variable: `VITE_API_BASE` = `https://aegisrun-api.onrender.com`
    - Click **Deploy** — [`frontend/vercel.json`](frontend/vercel.json) handles SPA routing automatically.
+
+*(Supported `SANDBOX_DRIVER` values: `docker` [default], `vercel` [Firecracker microVMs], `judge0` [with optional RapidAPI key], `wandbox`.)*
 
 ---
 

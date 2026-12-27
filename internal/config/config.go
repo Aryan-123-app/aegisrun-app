@@ -18,6 +18,11 @@ type Config struct {
 	Judge0URL           string
 	Judge0APIKey        string
 	Judge0APIHost       string
+	VercelToken         string
+	VercelProjectID     string
+	VercelTeamID        string
+	VercelSnapshotID    string
+	VercelRuntime       string
 
 	RedisAddr           string
 	RedisPassword       string
@@ -64,6 +69,11 @@ func Load() Config {
 		Judge0URL:           getEnv("JUDGE0_URL", sandbox.DefaultJudge0BaseURL),
 		Judge0APIKey:        strings.TrimSpace(os.Getenv("JUDGE0_API_KEY")),
 		Judge0APIHost:       strings.TrimSpace(os.Getenv("JUDGE0_API_HOST")),
+		VercelToken:         strings.TrimSpace(os.Getenv("VERCEL_TOKEN")),
+		VercelProjectID:     strings.TrimSpace(os.Getenv("VERCEL_PROJECT_ID")),
+		VercelTeamID:        strings.TrimSpace(os.Getenv("VERCEL_TEAM_ID")),
+		VercelSnapshotID:    strings.TrimSpace(os.Getenv("VERCEL_SANDBOX_SNAPSHOT_ID")),
+		VercelRuntime:       getEnv("VERCEL_SANDBOX_RUNTIME", "python3.13"),
 		RedisAddr:           getEnv("REDIS_ADDR", "localhost:6379"),
 		RedisPassword:       os.Getenv("REDIS_PASSWORD"),
 		RedisDB:             getEnvInt("REDIS_DB", 0),

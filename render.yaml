@@ -11,15 +11,16 @@ services:
       - key: QUEUE_DRIVER
         value: memory
       - key: SANDBOX_DRIVER
-        value: judge0
+        value: vercel
       - key: EMBEDDED_WORKER
         value: "true"
       - key: WORKER_COUNT
         value: "2"
-      - key: JUDGE0_URL
-        value: https://ce.judge0.com
-      - key: JUDGE0_API_KEY
+      - key: VERCEL_TOKEN
+        sync: false
+      - key: VERCEL_PROJECT_ID
+        sync: false
+      - key: VERCEL_TEAM_ID
         sync: false
       - key: ALLOWED_ORIGINS
         value: "*"
-

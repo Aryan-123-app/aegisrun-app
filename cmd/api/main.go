@@ -73,6 +73,22 @@ func main() {
 			exec = j
 			closer = j.Close
 			log.Printf("[api] embedded worker enabled using Judge0 API (%s)", cfg.Judge0URL)
+		case "vercel":
+			v, err := sandbox.NewVercelRunner(sandbox.VercelConfig{
+				Token:          cfg.VercelToken,
+				ProjectID:      cfg.VercelProjectID,
+				TeamID:         cfg.VercelTeamID,
+				SnapshotID:     cfg.VercelSnapshotID,
+				Runtime:        cfg.VercelRuntime,
+				ExecTimeout:    cfg.ExecTimeout,
+				CompileTimeout: cfg.CompileTimeout,
+			})
+			if err != nil {
+				log.Fatalf("[api] failed to initialize Vercel Sandbox runner: %v", err)
+			}
+			exec = v
+			closer = v.Close
+			log.Printf("[api] embedded worker enabled using Vercel Sandbox microVMs (runtime=%s)", cfg.VercelRuntime)
 		case "wandbox":
 			w := sandbox.NewWandboxRunner(sandbox.DefaultWandboxURL)
 			exec = w
@@ -87,7 +103,7 @@ func main() {
 			closer = r.Close
 			log.Printf("[api] embedded worker enabled using Docker sandbox")
 		default:
-			log.Fatalf("[api] unsupported SANDBOX_DRIVER=%q (expected: docker, judge0, wandbox)", cfg.SandboxDriver)
+			log.Fatalf("[api] unsupported SANDBOX_DRIVER=%q (expected: docker, vercel, judge0, wandbox)", cfg.SandboxDriver)
 		}
 		go worker.RunPool(workerCtx, cfg, q, exec)
 	}
