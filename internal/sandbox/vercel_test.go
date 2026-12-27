@@ -21,7 +21,7 @@ func TestVercelRunnerLifecycleAndGuaranteedStop(t *testing.T) {
 			t.Errorf("missing bearer auth header: %q", r.Header.Get("Authorization"))
 		}
 		switch {
-		case r.Method == http.MethodPost && r.URL.Path == "/v2/sandboxes/sessions":
+		case r.Method == http.MethodPost && r.URL.Path == "/v2/sandboxes":
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"session": map[string]any{"id": "sbx_test_123"},
 			})

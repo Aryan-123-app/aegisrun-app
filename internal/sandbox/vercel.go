@@ -153,7 +153,7 @@ func (v *VercelRunner) createSession(ctx context.Context, timeout time.Duration)
 	}
 
 	var resp vercelSessionCreateResp
-	if err := v.doJSON(ctx, http.MethodPost, v.endpoint("/v2/sandboxes/sessions", nil), payload, &resp); err != nil {
+	if err := v.doJSON(ctx, http.MethodPost, v.endpoint("/v2/sandboxes", nil), payload, &resp); err != nil {
 		return "", fmt.Errorf("create session: %w", err)
 	}
 	id := resp.Session.ID
