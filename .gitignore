@@ -8,6 +8,11 @@ bin/
 # Environment & secrets
 .env
 .env.*
+!.env.prod.example
+.neon
+
+# Root Node modules (created by Neon CLI)
+node_modules/
 
 # Frontend dependencies & build
 frontend/node_modules/
@@ -19,3 +24,5 @@ Thumbs.db
 .vscode/
 .idea/
 
+.neon
+node_modules/
