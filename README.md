@@ -174,6 +174,40 @@ Modes:
 
 ---
 
+## Production Deployment (24/7 Linux VPS)
+
+Because `cmd/worker` spawns real Docker containers via `/var/run/docker.sock`, deploy the full stack on any Ubuntu 22.04/24.04 VPS (2+ GB RAM recommended):
+
+```bash
+# 1. Install Docker
+curl -fsSL https://get.docker.com | sh
+
+# 2. Clone & prepare environment
+git clone <your-repo-url> aegisrun && cd aegisrun
+cp .env.prod.example .env
+
+# 3. Pull/build the 4 sandbox images
+sh docker/pull-sandboxes.sh
+
+# 4. Launch Redis + API + Worker + Frontend (available at http://YOUR_SERVER_IP)
+docker compose -f docker-compose.prod.yml up -d --build
+```
+
+**Optional automatic HTTPS (with a domain):**
+1. Point your domain's DNS `A` record to `YOUR_SERVER_IP`.
+2. In `.env`, set:
+   ```env
+   DOMAIN=aegisrun.yourdomain.com
+   ALLOWED_ORIGINS=https://aegisrun.yourdomain.com
+   FRONTEND_PORT=127.0.0.1:8081
+   ```
+3. Start with the `https` profile:
+   ```bash
+   docker compose -f docker-compose.prod.yml --profile https up -d --build
+   ```
+
+---
+
 ## Roadmap
 
 - [x] **Phase 1:** Core Docker sandbox engine (`python`, `cpp`, `java`, `go`), judge grader, unit tests, and 10/10 live `cmd/sandbox-test` verification

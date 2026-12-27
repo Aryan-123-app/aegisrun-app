@@ -1,0 +1,14 @@
+.git
+.github
+.gocache
+bin
+frontend/node_modules
+frontend/dist
+*.exe
+*.test
+*.out
+.env
+.env.*
+!.env.prod.example
+README.md
+

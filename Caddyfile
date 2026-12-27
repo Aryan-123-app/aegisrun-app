@@ -1,0 +1,7 @@
+# Optional automatic HTTPS reverse proxy (used with: docker compose -f docker-compose.prod.yml --profile https up -d)
+# Set DOMAIN=aegisrun.yourdomain.com and FRONTEND_PORT=127.0.0.1:8081 in .env
+{$DOMAIN} {
+    encode gzip
+    reverse_proxy frontend:80
+}
+
