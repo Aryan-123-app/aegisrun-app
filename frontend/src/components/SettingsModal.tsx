@@ -13,9 +13,10 @@ interface SettingsModalProps {
 
 const SHORTCUTS = [
   { keys: 'Ctrl + Enter', desc: 'Run sample or active custom testcase' },
-  { keys: 'Ctrl + Shift + Enter', desc: 'Submit against all hidden testcases' },
-  { keys: 'Ctrl + K', desc: 'Open Command Palette & Attack Lab' },
-  { keys: 'Esc', desc: 'Close active drawer or modal' },
+  { keys: 'Ctrl + Shift + Enter', desc: 'Submit solution' },
+  { keys: 'Ctrl + K', desc: 'Open Quick Search / Command Palette' },
+  { keys: 'Ctrl + Shift + F', desc: 'Toggle Fullscreen Mode' },
+  { keys: 'Esc', desc: 'Exit fullscreen or close modal' },
 ];
 
 export function SettingsModal({

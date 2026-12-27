@@ -4,7 +4,6 @@ import {
   AlignLeft,
   ChevronDown,
   Code2,
-  Container,
   Copy,
   Maximize2,
   Minimize2,
@@ -143,16 +142,6 @@ export function EditorPane({
             </select>
             <ChevronDown className="w-3 h-3 text-slate-400 pointer-events-none absolute right-1.5" />
           </div>
-
-          <span className="h-3.5 w-px bg-obsidian-700" />
-
-          <span
-            className="hidden md:inline-flex items-center gap-1 text-[10.5px] font-mono text-slate-500 truncate"
-            title="Docker sandbox runtime image"
-          >
-            <Container className="w-3 h-3 text-slate-500 shrink-0" />
-            {meta.image}
-          </span>
         </div>
 
         <div className="flex items-center gap-0.5">
@@ -224,8 +213,6 @@ export function EditorPane({
             />
             {savedState === 'saved' ? 'Saved' : 'Unsaved'}
           </span>
-          <span className="hidden sm:inline text-obsidian-700">·</span>
-          <span className="hidden sm:inline text-slate-500">Base64-isolated</span>
         </div>
 
         <div className="flex items-center gap-3">

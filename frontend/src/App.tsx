@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  fetchHealth,
   fetchProblems,
   fetchSubmissionSnapshot,
   openJobSocket,
@@ -16,12 +15,10 @@ import { ProblemPane } from './components/ProblemPane';
 import { SettingsModal } from './components/SettingsModal';
 import { SnowfallOverlay } from './components/SnowfallOverlay';
 import { ToastStack } from './components/ToastStack';
-import { AttackPreset } from './data/presets';
 import { STARTER_TEMPLATES, wrapWithDriver } from './data/solutions';
 import {
   CustomTestcase,
   EditorSettings,
-  HealthResponse,
   HistoryEntry,
   JudgeResult,
   Language,
@@ -85,9 +82,6 @@ export default function App() {
     ...readJSON<Partial<EditorSettings>>(SETTINGS_KEY, {}),
   }));
 
-  const [health, setHealth] = useState<HealthResponse | null>(null);
-  const [healthError, setHealthError] = useState(false);
-
   const [consoleTab, setConsoleTab] = useState<ConsoleTab>('testcase');
   const [testcases, setTestcases] = useState<CustomTestcase[]>([
     { id: 'custom-1', label: 'Case 1', input: '' },
@@ -96,12 +90,10 @@ export default function App() {
 
   const [isBusy, setIsBusy] = useState(false);
   const [activeMode, setActiveMode] = useState<SubmissionMode | null>(null);
-  const [jobId, setJobId] = useState<string | null>(null);
-  const [events, setEvents] = useState<StatusEvent[]>([]);
-  const [currentStage, setCurrentStage] = useState<string | null>(null);
   const [result, setResult] = useState<JudgeResult | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [elapsedMs, setElapsedMs] = useState(0);
+  const [isFullscreen, setIsFullscreen] = useState(false);
 
   // Overlays & layout state
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -192,17 +184,39 @@ export default function App() {
     return () => window.clearInterval(id);
   }, [isBusy]);
 
-  // Global Ctrl+K Command Palette shortcut
+  const handleToggleFullscreen = useCallback(async () => {
+    try {
+      if (!document.fullscreenElement) {
+        await document.documentElement.requestFullscreen();
+      } else {
+        await document.exitFullscreen();
+      }
+    } catch {
+      pushToast('Fullscreen unavailable', 'warning');
+    }
+  }, [pushToast]);
+
+  // Sync fullscreen icon state when user exits with Esc or browser controls.
+  useEffect(() => {
+    const onChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', onChange);
+    return () => document.removeEventListener('fullscreenchange', onChange);
+  }, []);
+
+  // Global keyboard shortcuts: Ctrl+K (palette), Ctrl+Shift+F (fullscreen)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setPaletteOpen((v) => !v);
+      } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'f') {
+        e.preventDefault();
+        handleToggleFullscreen();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [handleToggleFullscreen]);
 
   // Load problem catalog
   useEffect(() => {
@@ -230,29 +244,6 @@ export default function App() {
     };
   }, []);
 
-  // Poll API/Redis health
-  useEffect(() => {
-    let cancelled = false;
-    const check = () => {
-      fetchHealth()
-        .then((h) => {
-          if (!cancelled) {
-            setHealth(h);
-            setHealthError(false);
-          }
-        })
-        .catch(() => {
-          if (!cancelled) setHealthError(true);
-        });
-    };
-    check();
-    const id = window.setInterval(check, 15000);
-    return () => {
-      cancelled = true;
-      window.clearInterval(id);
-    };
-  }, []);
-
   const handleSelectProblem = useCallback(
     (id: string) => {
       setActiveProblemId(id);
@@ -260,8 +251,6 @@ export default function App() {
       setTestcases(buildInitialTestcases(next));
       setSelectedInputIdx(0);
       setResult(null);
-      setEvents([]);
-      setCurrentStage(null);
       setSubmitError(null);
       setConsoleTab('testcase');
     },
@@ -337,9 +326,6 @@ export default function App() {
       setActiveMode(mode);
       setSubmitError(null);
       setResult(null);
-      setEvents([]);
-      setCurrentStage('Queued');
-      setJobId(null);
       setConsoleTab('result');
       if (maximizedPane === 'problem' || maximizedPane === 'editor') {
         setMaximizedPane('none');
@@ -348,16 +334,7 @@ export default function App() {
       const collected: StatusEvent[] = [];
 
       const handleEvent = (evt: StatusEvent) => {
-        setCurrentStage(evt.stage);
-        setEvents((prev) => {
-          if (prev.some((e) => e.stage === evt.stage && e.timestamp === evt.timestamp)) {
-            return prev;
-          }
-          const next = [...prev, evt];
-          collected.splice(0, collected.length, ...next);
-          return next;
-        });
-
+        collected.push(evt);
         if (evt.terminal) {
           cleanupStreams();
           setIsBusy(false);
@@ -418,7 +395,6 @@ export default function App() {
           source_code: runCode,
           custom_input: mode === 'custom' ? runStdin : undefined,
         });
-        setJobId(resp.job_id);
         let receivedTerminal = false;
         wsRef.current = openJobSocket(resp.ws_url, {
           onEvent: (evt) => {
@@ -436,36 +412,10 @@ export default function App() {
         const msg = err instanceof Error ? err.message : 'Submission failed';
         setSubmitError(msg);
         setIsBusy(false);
-        setCurrentStage(null);
         pushToast('Submission failed', 'error', msg);
       }
     },
     [activeProblem, cleanupStreams, currentCode, isBusy, language, maximizedPane, pushToast, selectedInputIdx, testcases],
-  );
-
-  const handleRunAttackPreset = useCallback(
-    (preset: AttackPreset) => {
-      if (!activeProblem) return;
-      const targetKey = `${activeProblem.id}:${preset.language}`;
-      setLanguage(preset.language);
-      setDrafts((prev) => ({ ...prev, [targetKey]: preset.code }));
-      const stdin = preset.stdin ?? '';
-      if (preset.stdin) {
-        setTestcases((prev) => {
-          const next = [...prev, { id: `attack-${Date.now()}`, label: 'Attack stdin', input: stdin }];
-          setSelectedInputIdx(next.length - 1);
-          return next;
-        });
-      }
-      pushToast(`Attack Lab: ${preset.label}`, 'warning', `Testing ${preset.defense}`);
-      executeJob('custom', {
-        language: preset.language,
-        sourceCode: preset.code,
-        customInput: stdin,
-        label: preset.defense,
-      });
-    },
-    [activeProblem, executeJob, pushToast],
   );
 
   const handleRunDefault = () => {
@@ -551,10 +501,7 @@ export default function App() {
   };
 
   const handleInspectHistory = (entry: HistoryEntry) => {
-    setJobId(entry.job_id);
     setResult(entry.result);
-    setEvents(entry.events);
-    setCurrentStage('Completed');
     setSubmitError(null);
     setConsoleTab('result');
   };
@@ -565,12 +512,10 @@ export default function App() {
         problems={problems}
         activeProblem={activeProblem}
         solvedCount={solvedIds.size}
-        health={health}
-        healthError={healthError}
         isBusy={isBusy}
         activeMode={activeMode}
         elapsedMs={elapsedMs}
-        isFocusMode={maximizedPane === 'editor'}
+        isFullscreen={isFullscreen}
         snowfallEnabled={settings.snowfall}
         onOpenProblemDrawer={() => setDrawerOpen(true)}
         onPrevProblem={handlePrevProblem}
@@ -578,15 +523,12 @@ export default function App() {
         onShuffleProblem={handleShuffleProblem}
         onRun={handleRunDefault}
         onSubmit={() => executeJob('submit')}
-        onRunAttackPreset={handleRunAttackPreset}
         onOpenCommandPalette={() => setPaletteOpen(true)}
         onOpenSettings={() => {
           setSettingsMode('settings');
           setSettingsOpen(true);
         }}
-        onToggleFocusMode={() =>
-          setMaximizedPane((p) => (p === 'editor' ? 'none' : 'editor'))
-        }
+        onToggleFullscreen={handleToggleFullscreen}
         onToggleSnowfall={() =>
           setSettings((prev) => ({ ...prev, snowfall: !prev.snowfall }))
         }
@@ -689,9 +631,6 @@ export default function App() {
                 <ConsolePane
                   activeTab={consoleTab}
                   onTabChange={setConsoleTab}
-                  events={events}
-                  currentStage={currentStage}
-                  jobId={jobId}
                   result={result}
                   isBusy={isBusy}
                   elapsedMs={elapsedMs}
@@ -708,7 +647,6 @@ export default function App() {
                   onRemoveTestcase={handleRemoveTestcase}
                   onRunCustomCase={(stdin) => executeJob('custom', { customInput: stdin })}
                   onCopyText={handleCopyText}
-                  onClearLogs={() => setEvents([])}
                   isMaximized={maximizedPane === 'console'}
                   onToggleMaximize={() =>
                     setMaximizedPane((p) => (p === 'console' ? 'none' : 'console'))
@@ -744,7 +682,7 @@ export default function App() {
           setSettingsMode('settings');
           setSettingsOpen(true);
         }}
-        onRunAttackPreset={handleRunAttackPreset}
+        onToggleFullscreen={handleToggleFullscreen}
       />
 
       <SettingsModal

@@ -3,13 +3,12 @@ import {
   BookOpen,
   CloudUpload,
   Code2,
+  Maximize,
   Play,
   RotateCcw,
   Search,
   Settings,
-  ShieldAlert,
 } from 'lucide-react';
-import { ATTACK_PRESETS, AttackPreset } from '../data/presets';
 import { LANGUAGES, Language, Problem } from '../types';
 
 interface CommandItem {
@@ -17,7 +16,7 @@ interface CommandItem {
   group: string;
   label: string;
   hint?: string;
-  icon: 'run' | 'submit' | 'reset' | 'settings' | 'problem' | 'lang' | 'attack';
+  icon: 'run' | 'submit' | 'reset' | 'settings' | 'problem' | 'lang' | 'fullscreen';
   action: () => void;
 }
 
@@ -31,7 +30,7 @@ interface CommandPaletteProps {
   onSubmit: () => void;
   onReset: () => void;
   onOpenSettings: () => void;
-  onRunAttackPreset: (preset: AttackPreset) => void;
+  onToggleFullscreen: () => void;
 }
 
 export function CommandPalette({
@@ -44,7 +43,7 @@ export function CommandPalette({
   onSubmit,
   onReset,
   onOpenSettings,
-  onRunAttackPreset,
+  onToggleFullscreen,
 }: CommandPaletteProps) {
   const [query, setQuery] = useState('');
   const [activeIdx, setActiveIdx] = useState(0);
@@ -52,7 +51,8 @@ export function CommandPalette({
   const items = useMemo<CommandItem[]>(() => {
     const base: CommandItem[] = [
       { id: 'act-run', group: 'Actions', label: 'Run Sample / Custom Testcase', hint: 'Ctrl+Enter', icon: 'run', action: onRun },
-      { id: 'act-submit', group: 'Actions', label: 'Submit Against Hidden Testcases', hint: 'Ctrl+Shift+Enter', icon: 'submit', action: onSubmit },
+      { id: 'act-submit', group: 'Actions', label: 'Submit Solution', hint: 'Ctrl+Shift+Enter', icon: 'submit', action: onSubmit },
+      { id: 'act-fullscreen', group: 'Actions', label: 'Toggle Fullscreen View', hint: 'Ctrl+Shift+F', icon: 'fullscreen', action: onToggleFullscreen },
       { id: 'act-reset', group: 'Actions', label: 'Reset Code to Starter Template', icon: 'reset', action: onReset },
       { id: 'act-settings', group: 'Actions', label: 'Open Editor Settings', icon: 'settings', action: onOpenSettings },
     ];
@@ -60,7 +60,6 @@ export function CommandPalette({
       id: `lang-${l.id}`,
       group: 'Languages',
       label: `Switch to ${l.label} ${l.version}`,
-      hint: l.image,
       icon: 'lang',
       action: () => onSelectLanguage(l.id),
     }));
@@ -72,16 +71,8 @@ export function CommandPalette({
       icon: 'problem',
       action: () => onSelectProblem(p.id),
     }));
-    const attackItems: CommandItem[] = ATTACK_PRESETS.map((a) => ({
-      id: `atk-${a.id}`,
-      group: 'Attack Lab',
-      label: `Run Exploit: ${a.label}`,
-      hint: a.defense,
-      icon: 'attack',
-      action: () => onRunAttackPreset(a),
-    }));
-    return [...base, ...attackItems, ...langItems, ...problemItems];
-  }, [problems, onRun, onSubmit, onReset, onOpenSettings, onSelectLanguage, onSelectProblem, onRunAttackPreset]);
+    return [...base, ...langItems, ...problemItems];
+  }, [problems, onRun, onSubmit, onToggleFullscreen, onReset, onOpenSettings, onSelectLanguage, onSelectProblem]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -132,14 +123,14 @@ export function CommandPalette({
         return <Play className="w-3.5 h-3.5 text-cyan-400" />;
       case 'submit':
         return <CloudUpload className="w-3.5 h-3.5 text-emerald-400" />;
+      case 'fullscreen':
+        return <Maximize className="w-3.5 h-3.5 text-sky-400" />;
       case 'reset':
         return <RotateCcw className="w-3.5 h-3.5 text-slate-400" />;
       case 'settings':
         return <Settings className="w-3.5 h-3.5 text-slate-400" />;
       case 'lang':
         return <Code2 className="w-3.5 h-3.5 text-sky-400" />;
-      case 'attack':
-        return <ShieldAlert className="w-3.5 h-3.5 text-amber-400" />;
       case 'problem':
       default:
         return <BookOpen className="w-3.5 h-3.5 text-slate-300" />;
@@ -160,7 +151,7 @@ export function CommandPalette({
               setQuery(e.target.value);
               setActiveIdx(0);
             }}
-            placeholder="Jump to problem, language, action, or attack lab..."
+            placeholder="Jump to problem, language, or action..."
             className="flex-1 bg-transparent text-sm text-white placeholder:text-slate-500 focus:outline-none"
           />
           <kbd className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-obsidian-900 border border-obsidian-700 text-slate-400">
@@ -205,4 +196,3 @@ export function CommandPalette({
     </div>
   );
 }
-

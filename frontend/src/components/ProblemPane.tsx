@@ -15,7 +15,6 @@ import {
   Maximize2,
   Minimize2,
   RotateCcw,
-  ShieldCheck,
   Sparkles,
   Star,
   Tag,
@@ -287,10 +286,6 @@ export function ProblemPane({
                   </button>
                 </>
               )}
-              <span className="inline-flex items-center gap-1 text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-obsidian-800/80 border border-obsidian-700 text-slate-400">
-                <ShieldCheck className="w-3 h-3 text-emerald-400" />
-                3s · 128MB
-              </span>
             </div>
 
             {showTopics && extra && (
@@ -416,25 +411,6 @@ export function ProblemPane({
                     <div className="text-lg font-mono font-semibold text-emerald-300 mt-1">
                       {extra.spaceComplexity}
                     </div>
-                  </div>
-                </div>
-
-                <div className="p-4 rounded-xl border border-obsidian-700/80 bg-obsidian-850 space-y-2">
-                  <div className="text-xs font-semibold text-white flex items-center gap-1.5">
-                    <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                    AegisRun Sandbox Limits
-                  </div>
-                  <div className="grid grid-cols-2 gap-y-1.5 gap-x-4 text-xs font-mono text-slate-300">
-                    <span className="text-slate-500">Memory Cap</span>
-                    <span>128 MB (no swap)</span>
-                    <span className="text-slate-500">CPU Quota</span>
-                    <span>0.5 vCPU</span>
-                    <span className="text-slate-500">PIDs Limit</span>
-                    <span>50 processes</span>
-                    <span className="text-slate-500">Network</span>
-                    <span>Disabled</span>
-                    <span className="text-slate-500">Compile / Exec</span>
-                    <span>5s / 3s hard timeout</span>
                   </div>
                 </div>
 

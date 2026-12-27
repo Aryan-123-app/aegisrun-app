@@ -1,8 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { DiffEditor } from '@monaco-editor/react';
 import {
-  Activity,
-  Check,
   CheckCircle2,
   Clock,
   Columns,
@@ -17,23 +15,19 @@ import {
   Plus,
   SquareCheckBig,
   TerminalSquare,
-  Trash2,
   Wrench,
   X,
   XCircle,
 } from 'lucide-react';
-import { formatMB, formatTime } from '../api';
-import { CustomTestcase, JudgeResult, StatusEvent } from '../types';
+import { formatMB } from '../api';
+import { CustomTestcase, JudgeResult } from '../types';
 import { getVerdictMeta } from './verdictStyle';
 
-export type ConsoleTab = 'testcase' | 'result' | 'logs';
+export type ConsoleTab = 'testcase' | 'result';
 
 interface ConsolePaneProps {
   activeTab: ConsoleTab;
   onTabChange: (tab: ConsoleTab) => void;
-  events: StatusEvent[];
-  currentStage: string | null;
-  jobId: string | null;
   result: JudgeResult | null;
   isBusy: boolean;
   elapsedMs: number;
@@ -46,17 +40,9 @@ interface ConsolePaneProps {
   onRemoveTestcase: (id: string) => void;
   onRunCustomCase: (stdin: string) => void;
   onCopyText: (label: string, text: string) => void;
-  onClearLogs: () => void;
   isMaximized: boolean;
   onToggleMaximize: () => void;
 }
-
-const PIPELINE_STEPS = [
-  { key: 'Queued', label: 'Queued' },
-  { key: 'Container Attached', label: 'Attached' },
-  { key: 'Running', label: 'Running' },
-  { key: 'Completed', label: 'Done' },
-] as const;
 
 const MEMORY_CAP_BYTES = 128 * 1024 * 1024;
 const EXEC_TIMEOUT_MS = 3000;
@@ -64,9 +50,6 @@ const EXEC_TIMEOUT_MS = 3000;
 export function ConsolePane({
   activeTab,
   onTabChange,
-  events,
-  currentStage,
-  jobId,
   result,
   isBusy,
   elapsedMs,
@@ -79,27 +62,17 @@ export function ConsolePane({
   onRemoveTestcase,
   onRunCustomCase,
   onCopyText,
-  onClearLogs,
   isMaximized,
   onToggleMaximize,
 }: ConsolePaneProps) {
   const [selectedCaseIdx, setSelectedCaseIdx] = useState(0);
   const [showDiff, setShowDiff] = useState(false);
-  const [copiedId, setCopiedId] = useState(false);
-  const logEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setSelectedCaseIdx(0);
     setShowDiff(false);
-  }, [jobId, result]);
+  }, [result]);
 
-  useEffect(() => {
-    if (activeTab === 'logs') {
-      logEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-    }
-  }, [events.length, activeTab]);
-
-  const stageOrder = PIPELINE_STEPS.findIndex((s) => s.key === currentStage);
   const testResults = result?.test_results ?? [];
   const activeResult = testResults[selectedCaseIdx] ?? testResults[0];
   const activeInputCase = testcases[selectedInputIdx] ?? testcases[0];
@@ -107,29 +80,13 @@ export function ConsolePane({
   const memPct = result
     ? Math.min(100, Math.round((result.peak_memory_bytes / MEMORY_CAP_BYTES) * 100))
     : 0;
-  const elapsedPct = Math.min(100, Math.round((elapsedMs / EXEC_TIMEOUT_MS) * 100));
-
-  // Compute real per-stage deltas from WebSocket event timestamps
-  const stageDeltas = events.map((evt, idx) => {
-    if (idx === 0) return null;
-    const prev = Date.parse(events[idx - 1].timestamp);
-    const curr = Date.parse(evt.timestamp);
-    if (Number.isNaN(prev) || Number.isNaN(curr)) return null;
-    return Math.max(0, curr - prev);
-  });
-
-  const handleCopyJobId = () => {
-    if (!jobId) return;
-    onCopyText('Job ID', jobId);
-    setCopiedId(true);
-    setTimeout(() => setCopiedId(false), 1200);
-  };
+  const elapsedPct = Math.min(96, Math.round((elapsedMs / EXEC_TIMEOUT_MS) * 100));
 
   return (
     <section className="ide-pane h-full flex flex-col min-w-0 min-h-0">
-      {/* LeetCode-style Tab Bar */}
+      {/* Clean LeetCode-style Tab Bar */}
       <div className="h-10 shrink-0 px-2 border-b border-obsidian-700/75 bg-obsidian-800/80 flex items-center justify-between gap-2 select-none">
-        <div className="flex items-center gap-0.5 overflow-x-auto">
+        <div className="flex items-center gap-0.5">
           <button
             type="button"
             onClick={() => onTabChange('testcase')}
@@ -159,55 +116,20 @@ export function ConsolePane({
               <span className={`w-1.5 h-1.5 rounded-full ${verdictMeta.dot}`} />
             )}
           </button>
-
-          <button
-            type="button"
-            onClick={() => onTabChange('logs')}
-            className={`inline-flex items-center gap-1.5 px-2.5 h-7 rounded-md text-xs font-medium transition shrink-0 ${
-              activeTab === 'logs'
-                ? 'bg-obsidian-700/80 text-white shadow-sm'
-                : 'text-slate-400 hover:text-slate-200 hover:bg-obsidian-750/60'
-            }`}
-          >
-            <Activity className="w-3.5 h-3.5 text-cyan-400" />
-            Live Log
-            {events.length > 0 && (
-              <span className="text-[10px] font-mono px-1.5 rounded-full bg-obsidian-900 border border-obsidian-700 text-slate-300">
-                {events.length}
-              </span>
-            )}
-          </button>
         </div>
 
-        <div className="flex items-center gap-1 shrink-0">
-          {jobId && (
-            <button
-              type="button"
-              onClick={handleCopyJobId}
-              title={`Copy Job ID: ${jobId}`}
-              className="hidden sm:inline-flex items-center gap-1 px-2 h-6 rounded text-[10.5px] font-mono text-slate-500 hover:text-slate-200 hover:bg-obsidian-750 transition"
-            >
-              {copiedId ? (
-                <Check className="w-3 h-3 text-emerald-400" />
-              ) : (
-                <Copy className="w-3 h-3" />
-              )}
-              {jobId.slice(0, 8)}
-            </button>
+        <button
+          type="button"
+          onClick={onToggleMaximize}
+          title={isMaximized ? 'Restore Split' : 'Expand Console'}
+          className="w-7 h-7 inline-flex items-center justify-center rounded-md text-slate-400 hover:text-white hover:bg-obsidian-750 transition"
+        >
+          {isMaximized ? (
+            <Minimize2 className="w-3.5 h-3.5" />
+          ) : (
+            <Maximize2 className="w-3.5 h-3.5" />
           )}
-          <button
-            type="button"
-            onClick={onToggleMaximize}
-            title={isMaximized ? 'Restore Split' : 'Expand Console'}
-            className="w-7 h-7 inline-flex items-center justify-center rounded-md text-slate-400 hover:text-white hover:bg-obsidian-750 transition"
-          >
-            {isMaximized ? (
-              <Minimize2 className="w-3.5 h-3.5" />
-            ) : (
-              <Maximize2 className="w-3.5 h-3.5" />
-            )}
-          </button>
-        </div>
+        </button>
       </div>
 
       {/* Console Body */}
@@ -218,7 +140,7 @@ export function ConsolePane({
           </div>
         )}
 
-        {/* TAB 1: Multi-Case Interactive Testcase Editor */}
+        {/* TAB 1: Interactive Testcase Editor */}
         {activeTab === 'testcase' && (
           <div className="h-full flex flex-col gap-3 animate-fade-up">
             <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -286,7 +208,7 @@ export function ConsolePane({
                   <textarea
                     value={activeInputCase.input}
                     onChange={(e) => onUpdateTestcase(activeInputCase.id, e.target.value)}
-                    placeholder="Enter stdin payload..."
+                    placeholder="Enter input..."
                     className="flex-1 min-h-[76px] w-full p-3 rounded-lg bg-obsidian-900 border border-obsidian-700/80 font-mono text-[12.5px] text-slate-100 focus:outline-none focus:border-cyan-500/60 resize-none"
                   />
                 </div>
@@ -294,7 +216,7 @@ export function ConsolePane({
                 {activeInputCase.expected !== undefined && activeInputCase.expected !== '' && (
                   <div>
                     <div className="text-[11px] font-mono text-slate-400 mb-1">
-                      expected stdout =
+                      expected output =
                     </div>
                     <pre className="p-2.5 rounded-lg bg-obsidian-900/70 border border-obsidian-700/60 font-mono text-[12.5px] text-emerald-300/90 whitespace-pre-wrap">
                       {activeInputCase.expected}
@@ -306,10 +228,9 @@ export function ConsolePane({
           </div>
         )}
 
-        {/* TAB 2: Test Result (LeetCode + Live Pipeline Stepper + DiffEditor) */}
+        {/* TAB 2: Test Result */}
         {activeTab === 'result' && (
           <>
-            {/* Empty State matching LeetCode */}
             {!result && !isBusy && !submitError && (
               <div className="h-full min-h-[140px] flex flex-col items-center justify-center text-slate-500 gap-2">
                 <FlaskConical className="w-6 h-6 text-obsidian-600" />
@@ -320,106 +241,43 @@ export function ConsolePane({
               </div>
             )}
 
-            {/* Live Executing State */}
             {isBusy && !result && (
-              <div className="h-full min-h-[150px] flex flex-col justify-center gap-4 max-w-lg mx-auto animate-fade-up">
+              <div className="h-full min-h-[140px] flex flex-col justify-center gap-3 max-w-md mx-auto animate-fade-up">
                 <div className="flex items-center justify-between">
                   <div className="inline-flex items-center gap-2 text-cyan-300 font-medium text-sm">
                     <Loader2 className="w-4 h-4 animate-spin" />
-                    {currentStage || 'Dispatching job...'}
+                    Evaluating your solution...
                   </div>
                   <span className="font-mono text-xs text-slate-400">
-                    {(elapsedMs / 1000).toFixed(1)}s / 3.0s
+                    {(elapsedMs / 1000).toFixed(1)}s
                   </span>
                 </div>
 
-                {/* Progress toward hard 3s execution timeout */}
                 <div className="h-1.5 w-full rounded-full bg-obsidian-900 overflow-hidden border border-obsidian-700/60">
                   <div
                     className={`h-full rounded-full transition-all duration-150 ${
                       elapsedPct > 80 ? 'bg-amber-400' : 'bg-cyan-400'
                     }`}
-                    style={{ width: `${Math.max(8, elapsedPct)}%` }}
+                    style={{ width: `${Math.max(10, elapsedPct)}%` }}
                   />
-                </div>
-
-                {/* Animated 4-Stage Pipeline Stepper */}
-                <div className="grid grid-cols-4 gap-2">
-                  {PIPELINE_STEPS.map((step, i) => {
-                    const done = stageOrder > i;
-                    const active = stageOrder === i || (stageOrder === -1 && i === 0);
-                    return (
-                      <div
-                        key={step.key}
-                        className={`px-2 py-2 rounded-lg border text-center font-mono text-[10.5px] transition ${
-                          done
-                            ? 'bg-emerald-500/10 border-emerald-500/35 text-emerald-300'
-                            : active
-                              ? 'bg-cyan-500/10 border-cyan-500/45 text-cyan-200'
-                              : 'bg-obsidian-900 border-obsidian-700/60 text-slate-500'
-                        }`}
-                      >
-                        <div className="flex items-center justify-center gap-1">
-                          {done ? (
-                            <CheckCircle2 className="w-3 h-3" />
-                          ) : active ? (
-                            <Loader2 className="w-3 h-3 animate-spin" />
-                          ) : (
-                            <span className="w-1.5 h-1.5 rounded-full bg-slate-600" />
-                          )}
-                          <span>{step.label}</span>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                <div className="text-center text-[11px] font-mono text-slate-400">
-                  {events[events.length - 1]?.message || 'Provisioning isolated container...'}
                 </div>
               </div>
             )}
 
-            {/* Completed State */}
             {result && verdictMeta && (
               <div className="space-y-3.5 animate-fade-up">
-                {/* Verdict Headline + Passed Count + Compact Pipeline Pills */}
-                <div className="flex items-center justify-between gap-3 flex-wrap">
-                  <div className="flex items-baseline gap-2.5 flex-wrap">
-                    <span className={`text-lg font-semibold tracking-tight ${verdictMeta.text}`}>
-                      {result.verdict}
+                <div className="flex items-baseline gap-2.5 flex-wrap">
+                  <span className={`text-lg font-semibold tracking-tight ${verdictMeta.text}`}>
+                    {result.verdict}
+                  </span>
+                  {result.total_count > 0 && (
+                    <span className="text-xs font-mono text-slate-400">
+                      {result.passed_count} / {result.total_count} testcases passed
                     </span>
-                    {result.total_count > 0 && (
-                      <span className="text-xs font-mono text-slate-400">
-                        {result.passed_count} / {result.total_count} testcases passed
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Mini Pipeline Timeline Pills */}
-                  {events.length > 0 && (
-                    <div className="hidden lg:flex items-center gap-1 text-[10px] font-mono text-slate-400">
-                      {PIPELINE_STEPS.map((s, i) => {
-                        const hit = events.some((e) => e.stage === s.key);
-                        return (
-                          <span
-                            key={s.key}
-                            className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded border ${
-                              hit
-                                ? 'bg-obsidian-900 border-obsidian-700 text-slate-300'
-                                : 'opacity-40 border-obsidian-700/40 text-slate-600'
-                            }`}
-                          >
-                            {i > 0 && <span className="text-slate-600">›</span>}
-                            {s.label}
-                          </span>
-                        );
-                      })}
-                    </div>
                   )}
                 </div>
 
-                {/* Telemetry Metric Cards */}
+                {/* Clean Runtime & Memory Cards */}
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-2.5">
                   <div className="px-3 py-2.5 rounded-lg bg-obsidian-900 border border-obsidian-700/75">
                     <div className="text-[10.5px] text-slate-500 flex items-center gap-1">
@@ -427,45 +285,48 @@ export function ConsolePane({
                       Runtime
                     </div>
                     <div className="text-sm font-mono font-semibold text-white mt-0.5">
-                      {result.max_duration_ms} <span className="text-xs font-normal text-slate-400">ms</span>
+                      {result.max_duration_ms}{' '}
+                      <span className="text-xs font-normal text-slate-400">ms</span>
                     </div>
                   </div>
 
-                  <div className="px-3 py-2.5 rounded-lg bg-obsidian-900 border border-obsidian-700/75">
-                    <div className="text-[10.5px] text-slate-500 flex items-center justify-between">
-                      <span className="inline-flex items-center gap-1">
-                        <Cpu className="w-3 h-3 text-emerald-400" />
-                        Peak Memory
-                      </span>
-                      <span className="font-mono text-[10px] text-slate-500">{memPct}%</span>
-                    </div>
-                    <div className="flex items-center gap-2 mt-0.5">
-                      <span className="text-sm font-mono font-semibold text-white">
-                        {formatMB(result.peak_memory_bytes)}
-                      </span>
-                      <div className="flex-1 h-1.5 rounded-full bg-obsidian-750 overflow-hidden">
-                        <div
-                          className={`h-full rounded-full ${
-                            memPct > 85 ? 'bg-rose-400' : memPct > 60 ? 'bg-amber-400' : 'bg-emerald-400'
-                          }`}
-                          style={{ width: `${Math.max(4, memPct)}%` }}
-                        />
+                  {result.peak_memory_bytes > 0 && (
+                    <div className="px-3 py-2.5 rounded-lg bg-obsidian-900 border border-obsidian-700/75">
+                      <div className="text-[10.5px] text-slate-500 flex items-center justify-between">
+                        <span className="inline-flex items-center gap-1">
+                          <Cpu className="w-3 h-3 text-emerald-400" />
+                          Memory
+                        </span>
+                        <span className="font-mono text-[10px] text-slate-500">{memPct}%</span>
+                      </div>
+                      <div className="flex items-center gap-2 mt-0.5">
+                        <span className="text-sm font-mono font-semibold text-white">
+                          {formatMB(result.peak_memory_bytes)}
+                        </span>
+                        <div className="flex-1 h-1.5 rounded-full bg-obsidian-750 overflow-hidden">
+                          <div
+                            className={`h-full rounded-full ${
+                              memPct > 85 ? 'bg-rose-400' : memPct > 60 ? 'bg-amber-400' : 'bg-emerald-400'
+                            }`}
+                            style={{ width: `${Math.max(4, memPct)}%` }}
+                          />
+                        </div>
                       </div>
                     </div>
-                  </div>
+                  )}
 
-                  <div className="col-span-2 md:col-span-1 px-3 py-2.5 rounded-lg bg-obsidian-900 border border-obsidian-700/75">
-                    <div className="text-[10.5px] text-slate-500 flex items-center gap-1">
-                      <Wrench className="w-3 h-3 text-amber-400" />
-                      Compile / Total Exec
+                  {result.compile_duration_ms !== undefined && result.compile_duration_ms > 0 && (
+                    <div className="px-3 py-2.5 rounded-lg bg-obsidian-900 border border-obsidian-700/75">
+                      <div className="text-[10.5px] text-slate-500 flex items-center gap-1">
+                        <Wrench className="w-3 h-3 text-amber-400" />
+                        Compile Time
+                      </div>
+                      <div className="text-sm font-mono font-semibold text-white mt-0.5">
+                        {result.compile_duration_ms}{' '}
+                        <span className="text-xs font-normal text-slate-400">ms</span>
+                      </div>
                     </div>
-                    <div className="text-sm font-mono font-semibold text-white mt-0.5">
-                      {result.compile_duration_ms ? `${result.compile_duration_ms}ms` : 'N/A'}{' '}
-                      <span className="text-xs font-normal text-slate-500">
-                        / {result.total_duration_ms}ms
-                      </span>
-                    </div>
-                  </div>
+                  )}
                 </div>
 
                 {/* Compilation Error Output */}
@@ -496,7 +357,7 @@ export function ConsolePane({
                   </pre>
                 )}
 
-                {/* Per-Case Results + Diff View */}
+                {/* Per-Case Results + Side-by-Side Diff */}
                 {!result.compile_output && testResults.length > 0 && (
                   <div className="space-y-3">
                     <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -565,14 +426,10 @@ export function ConsolePane({
                                   {activeResult.verdict}
                                 </span>
                               </div>
-                              <div className="text-[11px] text-slate-500 mt-0.5">
-                                Inputs and expected outputs are redacted to prevent leakage.
-                              </div>
                             </div>
                           </div>
                           <div className="font-mono text-[11px] text-slate-400 flex items-center gap-3 shrink-0">
                             <span>{activeResult.duration_ms}ms</span>
-                            <span>{formatMB(activeResult.memory_bytes)}</span>
                           </div>
                         </div>
                       ) : showDiff && activeResult.expected_output !== undefined ? (
@@ -608,9 +465,7 @@ export function ConsolePane({
                               )}
                               {activeResult.verdict}
                             </span>
-                            <span>exit: {activeResult.exit_code}</span>
                             <span>{activeResult.duration_ms}ms</span>
-                            <span>{formatMB(activeResult.memory_bytes)}</span>
                           </div>
 
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
@@ -649,7 +504,7 @@ export function ConsolePane({
 
                           {activeResult.stderr && (
                             <div>
-                              <div className="text-[10.5px] text-rose-400 mb-1">stderr</div>
+                              <div className="text-[10.5px] text-rose-400 mb-1">Error</div>
                               <pre className="p-2.5 rounded-lg bg-obsidian-900 border border-rose-500/30 text-rose-200 whitespace-pre-wrap">
                                 {activeResult.stderr}
                               </pre>
@@ -662,62 +517,6 @@ export function ConsolePane({
               </div>
             )}
           </>
-        )}
-
-        {/* TAB 3: Live WebSocket Event Log */}
-        {activeTab === 'logs' && (
-          <div className="space-y-2 animate-fade-up">
-            <div className="flex items-center justify-between pb-1">
-              <span className="text-[11px] font-mono text-slate-400">
-                Redis Pub/Sub → WebSocket event trace
-              </span>
-              {events.length > 0 && (
-                <button
-                  type="button"
-                  onClick={onClearLogs}
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] text-slate-400 hover:text-rose-300 hover:bg-obsidian-800 transition"
-                >
-                  <Trash2 className="w-3 h-3" />
-                  Clear
-                </button>
-              )}
-            </div>
-
-            {events.length === 0 ? (
-              <div className="py-12 text-center text-slate-500 font-mono">
-                Run or submit code to watch live container events stream here.
-              </div>
-            ) : (
-              <div className="space-y-1.5 font-mono text-[11.5px]">
-                {events.map((evt, i) => (
-                  <div
-                    key={`${evt.job_id}-${evt.stage}-${i}`}
-                    className="px-3 py-2 rounded-lg bg-obsidian-900 border border-obsidian-700/65 flex items-start gap-3"
-                  >
-                    <span className="text-slate-500 shrink-0">{formatTime(evt.timestamp)}</span>
-                    <span
-                      className={`font-semibold shrink-0 w-36 ${
-                        evt.terminal
-                          ? evt.result?.verdict === 'Accepted' || evt.result?.verdict === 'Executed'
-                            ? 'text-emerald-400'
-                            : 'text-rose-400'
-                          : 'text-cyan-400'
-                      }`}
-                    >
-                      {evt.stage}
-                    </span>
-                    <span className="text-slate-300 flex-1 break-words">{evt.message}</span>
-                    {stageDeltas[i] !== null && (
-                      <span className="text-[10.5px] text-slate-500 shrink-0">
-                        +{stageDeltas[i]}ms
-                      </span>
-                    )}
-                  </div>
-                ))}
-                <div ref={logEndRef} />
-              </div>
-            )}
-          </div>
         )}
       </div>
     </section>
