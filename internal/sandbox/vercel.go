@@ -263,8 +263,10 @@ func (v *VercelRunner) runCmd(
 
 type vercelLogLine struct {
 	StreamType string `json:"streamType"`
+	Stream     string `json:"stream"`
 	Data       string `json:"data"`
 	DataType   string `json:"dataType"`
+	Text       string `json:"text"`
 }
 
 func (v *VercelRunner) fetchLogs(sessionID, cmdID string) (stdout, stderr string, truncated bool, err error) {
@@ -308,7 +310,14 @@ func (v *VercelRunner) fetchLogs(sessionID, cmdID string) (stdout, stderr string
 		if chunk == "" {
 			chunk = entry.DataType
 		}
-		switch entry.StreamType {
+		if chunk == "" {
+			chunk = entry.Text
+		}
+		stream := entry.StreamType
+		if stream == "" {
+			stream = entry.Stream
+		}
+		switch stream {
 		case "stderr", "error":
 			_, _ = errBuf.Write([]byte(chunk))
 		case "stdout":
@@ -319,12 +328,13 @@ func (v *VercelRunner) fetchLogs(sessionID, cmdID string) (stdout, stderr string
 }
 
 // toolchainEnsureCmd installs C++, Java, or Go inside a fresh Vercel microVM only if missing.
+// Supports both Amazon Linux 2023 (dnf + Amazon Corretto) and Debian/Ubuntu (apt-get).
 func toolchainEnsureCmd(lang models.Language) string {
 	switch lang {
 	case models.LanguageCPP:
 		return "command -v g++ >/dev/null 2>&1 || (command -v dnf >/dev/null 2>&1 && dnf install -y -q gcc-c++ || (apt-get update -qq && apt-get install -y -qq g++))"
 	case models.LanguageJava:
-		return "command -v javac >/dev/null 2>&1 || (command -v dnf >/dev/null 2>&1 && dnf install -y -q java-17-openjdk-devel || (apt-get update -qq && apt-get install -y -qq default-jdk-headless))"
+		return "command -v javac >/dev/null 2>&1 || (command -v dnf >/dev/null 2>&1 && (dnf install -y -q java-17-amazon-corretto-devel || dnf install -y -q java-21-amazon-corretto-devel || dnf install -y -q java-17-openjdk-devel) || (apt-get update -qq && apt-get install -y -qq default-jdk-headless))"
 	case models.LanguageGo:
 		return "command -v go >/dev/null 2>&1 || (command -v dnf >/dev/null 2>&1 && dnf install -y -q golang || (apt-get update -qq && apt-get install -y -qq golang-go))"
 	default:
@@ -395,8 +405,16 @@ func (v *VercelRunner) ExecuteBatch(ctx context.Context, lang models.Language, s
 	// Ensure language toolchain exists when not using a pre-baked snapshot.
 	if spec.RequiresBuild {
 		if ensure := toolchainEnsureCmd(spec.Language); ensure != "" {
-			if _, err := v.runCmd(ctx, sessionID, "sh", []string{"-c", ensure}, true, 60*time.Second); err != nil {
+			ensureRes, err := v.runCmd(ctx, sessionID, "sh", []string{"-c", ensure}, true, 90*time.Second)
+			if err != nil {
 				return nil, fmt.Errorf("install %s toolchain: %w", spec.Language, err)
+			}
+			if ensureRes.TimedOut || ensureRes.ExitCode != 0 {
+				detail := strings.TrimSpace(ensureRes.Stderr)
+				if detail == "" {
+					detail = strings.TrimSpace(ensureRes.Stdout)
+				}
+				return nil, fmt.Errorf("install %s toolchain failed (exit %d): %s", spec.Language, ensureRes.ExitCode, detail)
 			}
 		}
 	}
@@ -416,6 +434,10 @@ func (v *VercelRunner) ExecuteBatch(ctx context.Context, lang models.Language, s
 	}
 
 	if spec.RequiresBuild {
+		// Give cloud microVMs a bit more headroom for first-run javac / go build.
+		if compileTimeout < 12*time.Second {
+			compileTimeout = 12 * time.Second
+		}
 		compileCmd := BuildCompileCmd(spec)
 		compileRes, err := v.runCmd(ctx, sessionID, compileCmd[0], compileCmd[1:], false, compileTimeout)
 		if err != nil {
