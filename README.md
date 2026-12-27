@@ -174,6 +174,21 @@ Modes:
 
 ---
 
+## Free 24/7 Cloud Deploy (Render + Vercel, Zero SSH)
+
+AegisRun supports a **Redis-free, Docker-socket-free cloud mode** (`QUEUE_DRIVER=memory`, `SANDBOX_DRIVER=judge0`, `EMBEDDED_WORKER=true`) while preserving the full Redis + Docker sandbox architecture for local and VPS deployments.
+
+1. **Deploy the Backend on [Render](https://render.com) (Free):**
+   - Connect your GitHub repo → **New → Blueprint** → Render reads [`render.yaml`](render.yaml) automatically.
+   - Click **Apply** and copy your live backend URL (e.g., `https://aegisrun-api.onrender.com`).
+   - *(Optional)* Add a free RapidAPI key as `JUDGE0_API_KEY` (and set `JUDGE0_URL=https://judge0-ce.p.rapidapi.com`) if the public `ce.judge0.com` instance rate-limits requests.
+2. **Deploy the Frontend on [Vercel](https://vercel.com) (Free):**
+   - Import the same GitHub repo → set **Root Directory** to `frontend`.
+   - Add environment variable: `VITE_API_BASE` = `https://aegisrun-api.onrender.com`
+   - Click **Deploy** — [`frontend/vercel.json`](frontend/vercel.json) handles SPA routing automatically.
+
+---
+
 ## Production Deployment (24/7 Linux VPS)
 
 Because `cmd/worker` spawns real Docker containers via `/var/run/docker.sock`, deploy the full stack on any Ubuntu 22.04/24.04 VPS (2+ GB RAM recommended):

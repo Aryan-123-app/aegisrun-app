@@ -12,6 +12,13 @@ import (
 // Config centralizes environment-driven settings for the API server and worker pool.
 type Config struct {
 	APIPort             string
+	QueueDriver         string
+	SandboxDriver       string
+	EmbeddedWorker      bool
+	Judge0URL           string
+	Judge0APIKey        string
+	Judge0APIHost       string
+
 	RedisAddr           string
 	RedisPassword       string
 	RedisDB             int
@@ -32,8 +39,31 @@ type Config struct {
 
 // Load reads configuration from environment variables, falling back to safe local defaults.
 func Load() Config {
+	apiPort := getEnv("API_PORT", "")
+	if apiPort == "" {
+		if p := getEnv("PORT", ""); p != "" {
+			if strings.HasPrefix(p, ":") {
+				apiPort = p
+			} else {
+				apiPort = ":" + p
+			}
+		} else {
+			apiPort = ":8080"
+		}
+	}
+
+	queueDriver := strings.ToLower(getEnv("QUEUE_DRIVER", "redis"))
+	sandboxDriver := strings.ToLower(getEnv("SANDBOX_DRIVER", "docker"))
+	embeddedWorker := getEnvBool("EMBEDDED_WORKER", queueDriver == "memory")
+
 	return Config{
-		APIPort:             getEnv("API_PORT", ":8080"),
+		APIPort:             apiPort,
+		QueueDriver:         queueDriver,
+		SandboxDriver:       sandboxDriver,
+		EmbeddedWorker:      embeddedWorker,
+		Judge0URL:           getEnv("JUDGE0_URL", sandbox.DefaultJudge0BaseURL),
+		Judge0APIKey:        strings.TrimSpace(os.Getenv("JUDGE0_API_KEY")),
+		Judge0APIHost:       strings.TrimSpace(os.Getenv("JUDGE0_API_HOST")),
 		RedisAddr:           getEnv("REDIS_ADDR", "localhost:6379"),
 		RedisPassword:       os.Getenv("REDIS_PASSWORD"),
 		RedisDB:             getEnvInt("REDIS_DB", 0),
@@ -61,6 +91,18 @@ func (c Config) SandboxConfig() sandbox.Config {
 		PidsLimit:        c.PidsLimit,
 		ExecTimeout:      c.ExecTimeout,
 		CompileTimeout:   c.CompileTimeout,
+	}
+}
+
+func getEnvBool(key string, fallback bool) bool {
+	v := strings.ToLower(strings.TrimSpace(os.Getenv(key)))
+	switch v {
+	case "1", "true", "yes", "on":
+		return true
+	case "0", "false", "no", "off":
+		return false
+	default:
+		return fallback
 	}
 }
 
