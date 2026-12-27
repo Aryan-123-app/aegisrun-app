@@ -28,6 +28,7 @@ type UserStore interface {
 	GetUserByEmailWithHash(ctx context.Context, email string) (models.User, string, error)
 	GetUserByID(ctx context.Context, id string) (models.User, error)
 	UpsertGitHubUser(ctx context.Context, githubID int64, email, username, avatarURL string) (models.User, error)
+	UpsertGoogleUser(ctx context.Context, googleID, email, username, avatarURL string) (models.User, error)
 	GetUserSync(ctx context.Context, userID string) (models.UserProblemSync, error)
 	SetUserStar(ctx context.Context, userID, problemID string, starred bool) error
 	SetUserDraft(ctx context.Context, userID, problemID, language, code string) error
@@ -47,22 +48,40 @@ func (g GitHubOAuthConfig) Enabled() bool {
 	return g.ClientID != "" && g.ClientSecret != ""
 }
 
+// GoogleOAuthConfig holds optional Google OAuth 2.0 credentials.
+type GoogleOAuthConfig struct {
+	ClientID     string
+	ClientSecret string
+	CallbackURL  string
+	FrontendURL  string
+}
+
+func (g GoogleOAuthConfig) Enabled() bool {
+	return g.ClientID != "" && g.ClientSecret != ""
+}
+
 // AuthHandler serves authentication and user-sync endpoints.
 type AuthHandler struct {
 	store      UserStore
 	jwtManager *auth.Manager
 	github     GitHubOAuthConfig
+	google     GoogleOAuthConfig
 
 	stateMu sync.Mutex
 	states  map[string]time.Time
 }
 
 // NewAuthHandler creates an AuthHandler (store may be nil when DATABASE_URL is unset).
-func NewAuthHandler(store UserStore, jwtManager *auth.Manager, githubCfg GitHubOAuthConfig) *AuthHandler {
+func NewAuthHandler(store UserStore, jwtManager *auth.Manager, githubCfg GitHubOAuthConfig, googleCfg ...GoogleOAuthConfig) *AuthHandler {
+	var gCfg GoogleOAuthConfig
+	if len(googleCfg) > 0 {
+		gCfg = googleCfg[0]
+	}
 	return &AuthHandler{
 		store:      store,
 		jwtManager: jwtManager,
 		github:     githubCfg,
+		google:     gCfg,
 		states:     make(map[string]time.Time),
 	}
 }
@@ -120,6 +139,7 @@ func (a *AuthHandler) Providers(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{
 		"database": a.store != nil,
 		"github":   a.store != nil && a.github.Enabled(),
+		"google":   a.store != nil && a.google.Enabled(),
 	})
 }
 
@@ -300,10 +320,161 @@ func (a *AuthHandler) GitHubCallback(c *gin.Context) {
 func (a *AuthHandler) redirectWithError(c *gin.Context, msg string) {
 	target := strings.TrimRight(a.github.FrontendURL, "/")
 	if target == "" {
+		target = strings.TrimRight(a.google.FrontendURL, "/")
+	}
+	if target == "" {
 		c.JSON(http.StatusBadRequest, gin.H{"error": msg})
 		return
 	}
 	c.Redirect(http.StatusFound, target+"/?auth_error="+url.QueryEscape(msg))
+}
+
+func (a *AuthHandler) issueState() string {
+	raw := make([]byte, 16)
+	_, _ = rand.Read(raw)
+	state := hex.EncodeToString(raw)
+
+	a.stateMu.Lock()
+	now := time.Now()
+	for k, exp := range a.states {
+		if now.After(exp) {
+			delete(a.states, k)
+		}
+	}
+	a.states[state] = now.Add(10 * time.Minute)
+	a.stateMu.Unlock()
+	return state
+}
+
+func (a *AuthHandler) consumeState(state string) bool {
+	if state == "" {
+		return false
+	}
+	a.stateMu.Lock()
+	exp, valid := a.states[state]
+	delete(a.states, state)
+	a.stateMu.Unlock()
+	return valid && time.Now().Before(exp)
+}
+
+// GoogleStart handles GET /api/auth/google.
+func (a *AuthHandler) GoogleStart(c *gin.Context) {
+	if a.store == nil || !a.google.Enabled() {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Google OAuth is not configured"})
+		return
+	}
+	state := a.issueState()
+	params := url.Values{
+		"client_id":     {a.google.ClientID},
+		"redirect_uri":  {a.google.CallbackURL},
+		"response_type": {"code"},
+		"scope":         {"openid email profile"},
+		"state":         {state},
+		"prompt":        {"select_account"},
+	}
+	c.Redirect(http.StatusFound, "https://accounts.google.com/o/oauth2/v2/auth?"+params.Encode())
+}
+
+// GoogleCallback handles GET /api/auth/google/callback.
+func (a *AuthHandler) GoogleCallback(c *gin.Context) {
+	if a.store == nil || !a.google.Enabled() {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Google OAuth is not configured"})
+		return
+	}
+	code := c.Query("code")
+	if !a.consumeState(c.Query("state")) || code == "" {
+		a.redirectWithError(c, "invalid google oauth state")
+		return
+	}
+
+	accessToken, err := a.exchangeGoogleCode(c.Request.Context(), code)
+	if err != nil {
+		a.redirectWithError(c, "google token exchange failed")
+		return
+	}
+	gUser, err := fetchGoogleProfile(c.Request.Context(), accessToken)
+	if err != nil || gUser.Sub == "" || gUser.Email == "" {
+		a.redirectWithError(c, "failed to load google profile")
+		return
+	}
+	user, err := a.store.UpsertGoogleUser(c.Request.Context(), gUser.Sub, gUser.Email, gUser.Name, gUser.Picture)
+	if err != nil {
+		a.redirectWithError(c, "failed to save user")
+		return
+	}
+	token, err := a.jwtManager.SignToken(user)
+	if err != nil {
+		a.redirectWithError(c, "failed to sign token")
+		return
+	}
+
+	target := strings.TrimRight(a.google.FrontendURL, "/")
+	if target == "" {
+		target = strings.TrimRight(a.github.FrontendURL, "/")
+	}
+	if target == "" {
+		target = "/"
+	}
+	c.Redirect(http.StatusFound, target+"/?token="+url.QueryEscape(token))
+}
+
+func (a *AuthHandler) exchangeGoogleCode(ctx context.Context, code string) (string, error) {
+	form := url.Values{
+		"code":          {code},
+		"client_id":     {a.google.ClientID},
+		"client_secret": {a.google.ClientSecret},
+		"redirect_uri":  {a.google.CallbackURL},
+		"grant_type":    {"authorization_code"},
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "https://oauth2.googleapis.com/token", strings.NewReader(form.Encode()))
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+
+	client := &http.Client{Timeout: 10 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	var body struct {
+		AccessToken string `json:"access_token"`
+		Error       string `json:"error"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		return "", err
+	}
+	if body.AccessToken == "" {
+		return "", fmt.Errorf("missing google access token: %s", body.Error)
+	}
+	return body.AccessToken, nil
+}
+
+type googleUserResp struct {
+	Sub     string `json:"sub"`
+	Email   string `json:"email"`
+	Name    string `json:"name"`
+	Picture string `json:"picture"`
+}
+
+func fetchGoogleProfile(ctx context.Context, accessToken string) (googleUserResp, error) {
+	client := &http.Client{Timeout: 10 * time.Second}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://www.googleapis.com/oauth2/v3/userinfo", nil)
+	if err != nil {
+		return googleUserResp{}, err
+	}
+	req.Header.Set("Authorization", "Bearer "+accessToken)
+	resp, err := client.Do(req)
+	if err != nil {
+		return googleUserResp{}, err
+	}
+	defer resp.Body.Close()
+	var u googleUserResp
+	if err := json.NewDecoder(resp.Body).Decode(&u); err != nil {
+		return googleUserResp{}, err
+	}
+	return u, nil
 }
 
 func (a *AuthHandler) exchangeGitHubCode(ctx context.Context, code string) (string, error) {

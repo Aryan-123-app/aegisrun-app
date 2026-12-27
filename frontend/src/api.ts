@@ -60,7 +60,7 @@ export async function submitCode(
 
 export async function fetchAuthProviders(): Promise<AuthProviders> {
   const res = await fetch(`${API_BASE}/api/auth/providers`);
-  if (!res.ok) return { database: false, github: false };
+  if (!res.ok) return { database: false, github: false, google: false };
   return res.json();
 }
 

@@ -56,6 +56,7 @@ type User struct {
 	Username  string    `json:"username"`
 	AvatarURL string    `json:"avatar_url,omitempty"`
 	GitHubID  *int64    `json:"github_id,omitempty"`
+	GoogleID  *string   `json:"google_id,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
 }
 

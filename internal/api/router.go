@@ -44,6 +44,8 @@ func NewRouter(q JobQueue, catalog ProblemCatalog, allowedOrigins []string, auth
 				authGroup.GET("/me", ah.RequireAuth(), ah.Me)
 				authGroup.GET("/github", ah.GitHubStart)
 				authGroup.GET("/github/callback", ah.GitHubCallback)
+				authGroup.GET("/google", ah.GoogleStart)
+				authGroup.GET("/google/callback", ah.GoogleCallback)
 			}
 
 			userGroup := apiGroup.Group("/user", ah.RequireAuth())

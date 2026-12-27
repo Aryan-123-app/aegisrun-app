@@ -117,7 +117,11 @@ export default function App() {
     try { return localStorage.getItem(TOKEN_KEY); } catch { return null; }
   });
   const [user, setUser] = useState<User | null>(null);
-  const [authProviders, setAuthProviders] = useState<AuthProviders>({ database: false, github: false });
+  const [authProviders, setAuthProviders] = useState<AuthProviders>({
+    database: false,
+    github: false,
+    google: false,
+  });
   const draftSyncTimerRef = useRef<number | null>(null);
   const [maximizedPane, setMaximizedPane] = useState<'none' | 'problem' | 'editor' | 'console'>('none');
   const [toasts, setToasts] = useState<ToastMessage[]>([]);

@@ -70,9 +70,12 @@ CREATE TABLE IF NOT EXISTS users (
 	username      TEXT NOT NULL,
 	password_hash TEXT,
 	github_id     BIGINT UNIQUE,
+	google_id     TEXT UNIQUE,
 	avatar_url    TEXT NOT NULL DEFAULT '',
 	created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS google_id TEXT UNIQUE;
 
 CREATE TABLE IF NOT EXISTS problems (
 	id           TEXT PRIMARY KEY,
@@ -180,8 +183,8 @@ func (s *Store) CreateUser(ctx context.Context, email, username, passwordHash st
 	err := s.pool.QueryRow(ctx, `
 		INSERT INTO users (id, email, username, password_hash)
 		VALUES ($1, $2, $3, $4)
-		RETURNING id, email, username, avatar_url, github_id, created_at
-	`, id, email, username, passwordHash).Scan(&u.ID, &u.Email, &u.Username, &u.AvatarURL, &u.GitHubID, &u.CreatedAt)
+		RETURNING id, email, username, avatar_url, github_id, google_id, created_at
+	`, id, email, username, passwordHash).Scan(&u.ID, &u.Email, &u.Username, &u.AvatarURL, &u.GitHubID, &u.GoogleID, &u.CreatedAt)
 	if err != nil {
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
@@ -197,9 +200,9 @@ func (s *Store) GetUserByEmailWithHash(ctx context.Context, email string) (model
 	var u models.User
 	var hash *string
 	err := s.pool.QueryRow(ctx, `
-		SELECT id, email, username, avatar_url, github_id, created_at, password_hash
+		SELECT id, email, username, avatar_url, github_id, google_id, created_at, password_hash
 		FROM users WHERE email = $1
-	`, email).Scan(&u.ID, &u.Email, &u.Username, &u.AvatarURL, &u.GitHubID, &u.CreatedAt, &hash)
+	`, email).Scan(&u.ID, &u.Email, &u.Username, &u.AvatarURL, &u.GitHubID, &u.GoogleID, &u.CreatedAt, &hash)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return models.User{}, "", ErrNotFound
@@ -216,9 +219,9 @@ func (s *Store) GetUserByEmailWithHash(ctx context.Context, email string) (model
 func (s *Store) GetUserByID(ctx context.Context, id string) (models.User, error) {
 	var u models.User
 	err := s.pool.QueryRow(ctx, `
-		SELECT id, email, username, avatar_url, github_id, created_at
+		SELECT id, email, username, avatar_url, github_id, google_id, created_at
 		FROM users WHERE id = $1
-	`, id).Scan(&u.ID, &u.Email, &u.Username, &u.AvatarURL, &u.GitHubID, &u.CreatedAt)
+	`, id).Scan(&u.ID, &u.Email, &u.Username, &u.AvatarURL, &u.GitHubID, &u.GoogleID, &u.CreatedAt)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return models.User{}, ErrNotFound
@@ -238,8 +241,8 @@ func (s *Store) UpsertGitHubUser(ctx context.Context, githubID int64, email, use
 	err := s.pool.QueryRow(ctx, `
 		UPDATE users SET username = $2, avatar_url = $3
 		WHERE github_id = $1
-		RETURNING id, email, username, avatar_url, github_id, created_at
-	`, githubID, username, avatarURL).Scan(&u.ID, &u.Email, &u.Username, &u.AvatarURL, &u.GitHubID, &u.CreatedAt)
+		RETURNING id, email, username, avatar_url, github_id, google_id, created_at
+	`, githubID, username, avatarURL).Scan(&u.ID, &u.Email, &u.Username, &u.AvatarURL, &u.GitHubID, &u.GoogleID, &u.CreatedAt)
 	if err == nil {
 		return u, nil
 	}
@@ -255,10 +258,49 @@ func (s *Store) UpsertGitHubUser(ctx context.Context, githubID int64, email, use
 		ON CONFLICT (email) DO UPDATE
 		SET github_id = EXCLUDED.github_id,
 		    avatar_url = CASE WHEN EXCLUDED.avatar_url <> '' THEN EXCLUDED.avatar_url ELSE users.avatar_url END
-		RETURNING id, email, username, avatar_url, github_id, created_at
-	`, id, email, username, githubID, avatarURL).Scan(&u.ID, &u.Email, &u.Username, &u.AvatarURL, &u.GitHubID, &u.CreatedAt)
+		RETURNING id, email, username, avatar_url, github_id, google_id, created_at
+	`, id, email, username, githubID, avatarURL).Scan(&u.ID, &u.Email, &u.Username, &u.AvatarURL, &u.GitHubID, &u.GoogleID, &u.CreatedAt)
 	if err != nil {
 		return models.User{}, fmt.Errorf("upsert github user: %w", err)
+	}
+	return u, nil
+}
+
+func (s *Store) UpsertGoogleUser(ctx context.Context, googleID, email, username, avatarURL string) (models.User, error) {
+	email = strings.ToLower(strings.TrimSpace(email))
+	username = strings.TrimSpace(username)
+	if username == "" {
+		if at := strings.Index(email, "@"); at > 0 {
+			username = email[:at]
+		} else {
+			username = "user"
+		}
+	}
+	var u models.User
+	err := s.pool.QueryRow(ctx, `
+		UPDATE users SET username = $2, avatar_url = CASE WHEN $3 <> '' THEN $3 ELSE avatar_url END
+		WHERE google_id = $1
+		RETURNING id, email, username, avatar_url, github_id, google_id, created_at
+	`, googleID, username, avatarURL).Scan(&u.ID, &u.Email, &u.Username, &u.AvatarURL, &u.GitHubID, &u.GoogleID, &u.CreatedAt)
+	if err == nil {
+		return u, nil
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return models.User{}, err
+	}
+
+	// Link to an existing account with the same email, or create a new user.
+	id := uuid.NewString()
+	err = s.pool.QueryRow(ctx, `
+		INSERT INTO users (id, email, username, google_id, avatar_url)
+		VALUES ($1, $2, $3, $4, $5)
+		ON CONFLICT (email) DO UPDATE
+		SET google_id = EXCLUDED.google_id,
+		    avatar_url = CASE WHEN EXCLUDED.avatar_url <> '' THEN EXCLUDED.avatar_url ELSE users.avatar_url END
+		RETURNING id, email, username, avatar_url, github_id, google_id, created_at
+	`, id, email, username, googleID, avatarURL).Scan(&u.ID, &u.Email, &u.Username, &u.AvatarURL, &u.GitHubID, &u.GoogleID, &u.CreatedAt)
+	if err != nil {
+		return models.User{}, fmt.Errorf("upsert google user: %w", err)
 	}
 	return u, nil
 }

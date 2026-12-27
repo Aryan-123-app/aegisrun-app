@@ -29,6 +29,9 @@ type Config struct {
 	GitHubClientID      string
 	GitHubClientSecret  string
 	GitHubCallbackURL   string
+	GoogleClientID      string
+	GoogleClientSecret  string
+	GoogleCallbackURL   string
 	FrontendURL         string
 
 	RedisAddr           string
@@ -87,6 +90,9 @@ func Load() Config {
 		GitHubClientID:      strings.TrimSpace(os.Getenv("GITHUB_CLIENT_ID")),
 		GitHubClientSecret:  strings.TrimSpace(os.Getenv("GITHUB_CLIENT_SECRET")),
 		GitHubCallbackURL:   strings.TrimSpace(os.Getenv("GITHUB_CALLBACK_URL")),
+		GoogleClientID:      strings.TrimSpace(os.Getenv("GOOGLE_CLIENT_ID")),
+		GoogleClientSecret:  strings.TrimSpace(os.Getenv("GOOGLE_CLIENT_SECRET")),
+		GoogleCallbackURL:   strings.TrimSpace(os.Getenv("GOOGLE_CALLBACK_URL")),
 		FrontendURL:         strings.TrimSpace(os.Getenv("FRONTEND_URL")),
 		RedisAddr:           getEnv("REDIS_ADDR", "localhost:6379"),
 		RedisPassword:       os.Getenv("REDIS_PASSWORD"),

@@ -94,12 +94,22 @@ func main() {
 	}
 
 	jwtManager := auth.NewManager(cfg.JWTSecret)
-	authHandler := api.NewAuthHandler(userStore, jwtManager, api.GitHubOAuthConfig{
-		ClientID:     cfg.GitHubClientID,
-		ClientSecret: cfg.GitHubClientSecret,
-		CallbackURL:  cfg.GitHubCallbackURL,
-		FrontendURL:  cfg.FrontendURL,
-	})
+	authHandler := api.NewAuthHandler(
+		userStore,
+		jwtManager,
+		api.GitHubOAuthConfig{
+			ClientID:     cfg.GitHubClientID,
+			ClientSecret: cfg.GitHubClientSecret,
+			CallbackURL:  cfg.GitHubCallbackURL,
+			FrontendURL:  cfg.FrontendURL,
+		},
+		api.GoogleOAuthConfig{
+			ClientID:     cfg.GoogleClientID,
+			ClientSecret: cfg.GoogleClientSecret,
+			CallbackURL:  cfg.GoogleCallbackURL,
+			FrontendURL:  cfg.FrontendURL,
+		},
+	)
 
 	workerCtx, workerCancel := context.WithCancel(context.Background())
 	defer workerCancel()
