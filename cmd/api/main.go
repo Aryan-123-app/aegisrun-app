@@ -73,6 +73,11 @@ func main() {
 			exec = j
 			closer = j.Close
 			log.Printf("[api] embedded worker enabled using Judge0 API (%s)", cfg.Judge0URL)
+		case "wandbox":
+			w := sandbox.NewWandboxRunner(sandbox.DefaultWandboxURL)
+			exec = w
+			closer = w.Close
+			log.Printf("[api] embedded worker enabled using Wandbox API (%s)", sandbox.DefaultWandboxURL)
 		case "docker":
 			r, err := sandbox.NewRunner(cfg.SandboxConfig())
 			if err != nil {
@@ -82,7 +87,7 @@ func main() {
 			closer = r.Close
 			log.Printf("[api] embedded worker enabled using Docker sandbox")
 		default:
-			log.Fatalf("[api] unsupported SANDBOX_DRIVER=%q (expected: docker, judge0)", cfg.SandboxDriver)
+			log.Fatalf("[api] unsupported SANDBOX_DRIVER=%q (expected: docker, judge0, wandbox)", cfg.SandboxDriver)
 		}
 		go worker.RunPool(workerCtx, cfg, q, exec)
 	}

@@ -98,6 +98,7 @@ func (j *Judge0Runner) Close() error { return nil }
 
 func (j *Judge0Runner) applyHeaders(req *http.Request) {
 	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("User-Agent", "AegisRun/1.0")
 	if j.cfg.APIKey != "" {
 		req.Header.Set("X-RapidAPI-Key", j.cfg.APIKey)
 		if j.cfg.APIHost != "" {
@@ -178,7 +179,7 @@ func (j *Judge0Runner) refreshLanguages(ctx context.Context) error {
 				if item.ID > best[models.LanguageCPP] {
 					best[models.LanguageCPP] = item.ID
 				}
-			case strings.HasPrefix(name, "java (openjdk"):
+			case strings.HasPrefix(name, "java (openjdk") || strings.HasPrefix(name, "java (jdk"):
 				if item.ID > best[models.LanguageJava] {
 					best[models.LanguageJava] = item.ID
 				}
@@ -244,7 +245,8 @@ func (j *Judge0Runner) Execute(ctx context.Context, req models.ExecutionRequest)
 	return batch.Results[0], nil
 }
 
-// ExecuteBatch submits each stdin payload to Judge0 CE sequentially and stops early on compile error or ShouldStop.
+// ExecuteBatch submits each stdin payload to Judge0 CE sequentially, retrying transient 5xx/429
+// errors and falling back to Wandbox automatically if Judge0's public origin is down (e.g. 502).
 func (j *Judge0Runner) ExecuteBatch(ctx context.Context, lang models.Language, sourceCode string, stdins []string, opts BatchOptions) (*BatchResult, error) {
 	if err := ValidatePayloadSizes(sourceCode, ""); err != nil {
 		return nil, err
@@ -279,6 +281,11 @@ func (j *Judge0Runner) ExecuteBatch(ctx context.Context, lang models.Language, s
 
 		jResp, err := j.submitWait(ctx, payload)
 		if err != nil {
+			// If Judge0 public endpoint fails with 502/503/504/429 and no RapidAPI key is configured,
+			// transparently fail over to Wandbox so users aren't blocked by public outages.
+			if j.cfg.APIKey == "" && isTransientJudge0Error(err) {
+				return NewWandboxRunner(DefaultWandboxURL).ExecuteBatch(ctx, lang, sourceCode, stdins, opts)
+			}
 			return nil, fmt.Errorf("judge0 execute input %d: %w", i+1, err)
 		}
 
@@ -307,6 +314,17 @@ func (j *Judge0Runner) ExecuteBatch(ctx context.Context, lang models.Language, s
 	return result, nil
 }
 
+func isTransientJudge0Error(err error) bool {
+	if err == nil {
+		return false
+	}
+	msg := err.Error()
+	return strings.Contains(msg, "HTTP 502") ||
+		strings.Contains(msg, "HTTP 503") ||
+		strings.Contains(msg, "HTTP 504") ||
+		strings.Contains(msg, "HTTP 429")
+}
+
 func (j *Judge0Runner) submitWait(ctx context.Context, payload judge0Request) (*judge0Response, error) {
 	body, err := json.Marshal(payload)
 	if err != nil {
@@ -314,28 +332,50 @@ func (j *Judge0Runner) submitWait(ctx context.Context, payload judge0Request) (*
 	}
 
 	endpoint := j.cfg.BaseURL + "/submissions?base64_encoded=true&wait=true"
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
-	if err != nil {
-		return nil, err
-	}
-	j.applyHeaders(req)
+	var lastErr error
+	for attempt := 0; attempt < 2; attempt++ {
+		if attempt > 0 {
+			select {
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			case <-time.After(400 * time.Millisecond):
+			}
+		}
 
-	resp, err := j.cfg.HTTPClient.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
+		if err != nil {
+			return nil, err
+		}
+		j.applyHeaders(req)
 
-	if resp.StatusCode >= 300 {
-		raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1024))
-		return nil, fmt.Errorf("judge0 returned HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(raw)))
-	}
+		resp, err := j.cfg.HTTPClient.Do(req)
+		if err != nil {
+			lastErr = err
+			continue
+		}
 
-	var decoded judge0Response
-	if err := json.NewDecoder(resp.Body).Decode(&decoded); err != nil {
-		return nil, fmt.Errorf("decode judge0 response: %w", err)
+		if resp.StatusCode >= 300 {
+			raw, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
+			resp.Body.Close()
+			lastErr = fmt.Errorf("judge0 returned HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(raw)))
+			if resp.StatusCode == http.StatusBadGateway ||
+				resp.StatusCode == http.StatusServiceUnavailable ||
+				resp.StatusCode == http.StatusGatewayTimeout ||
+				resp.StatusCode == http.StatusTooManyRequests {
+				continue
+			}
+			return nil, lastErr
+		}
+
+		var decoded judge0Response
+		decErr := json.NewDecoder(resp.Body).Decode(&decoded)
+		resp.Body.Close()
+		if decErr != nil {
+			return nil, fmt.Errorf("decode judge0 response: %w", decErr)
+		}
+		return &decoded, nil
 	}
-	return &decoded, nil
+	return nil, lastErr
 }
 
 func mapJudge0Response(resp *judge0Response) models.ExecutionResult {
