@@ -10,9 +10,15 @@ import (
 	"github.com/google/uuid"
 
 	"aegisrun/internal/models"
-	"aegisrun/internal/problems"
 	"aegisrun/internal/sandbox"
 )
+
+// ProblemCatalog abstracts the in-memory problem catalog or PostgreSQL store.
+type ProblemCatalog interface {
+	List() []models.Problem
+	GetPublic(id string) (models.Problem, bool)
+	GetFull(id string) (models.Problem, bool)
+}
 
 // JobQueue abstracts the Redis queue and state store for HTTP handlers and WebSocket streaming.
 type JobQueue interface {
@@ -26,11 +32,11 @@ type JobQueue interface {
 // Handler serves AegisRun REST endpoints.
 type Handler struct {
 	queue   JobQueue
-	catalog *problems.Catalog
+	catalog ProblemCatalog
 }
 
 // NewHandler creates a REST Handler backed by a job queue and problem catalog.
-func NewHandler(q JobQueue, catalog *problems.Catalog) *Handler {
+func NewHandler(q JobQueue, catalog ProblemCatalog) *Handler {
 	return &Handler{
 		queue:   q,
 		catalog: catalog,
@@ -172,6 +178,7 @@ func (h *Handler) Submit(c *gin.Context) {
 	jobID := uuid.NewString()
 	sub := models.Submission{
 		ID:          jobID,
+		UserID:      c.GetString(ctxUserIDKey),
 		ProblemID:   problemID,
 		Mode:        mode,
 		Language:    spec.Language,

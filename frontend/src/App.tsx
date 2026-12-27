@@ -1,10 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  clearUserSubmissions,
+  fetchAuthProviders,
+  fetchMe,
   fetchProblems,
   fetchSubmissionSnapshot,
+  fetchUserSubmissions,
+  fetchUserSync,
   openJobSocket,
+  saveUserDraft,
+  saveUserStar,
   submitCode,
 } from './api';
+import { AuthModal } from './components/AuthModal';
 import { CommandPalette } from './components/CommandPalette';
 import { ConsolePane, ConsoleTab } from './components/ConsolePane';
 import { DiffModal } from './components/DiffModal';
@@ -17,6 +25,7 @@ import { SnowfallOverlay } from './components/SnowfallOverlay';
 import { ToastStack } from './components/ToastStack';
 import { STARTER_TEMPLATES, wrapWithDriver } from './data/solutions';
 import {
+  AuthProviders,
   CustomTestcase,
   EditorSettings,
   HistoryEntry,
@@ -26,6 +35,7 @@ import {
   StatusEvent,
   SubmissionMode,
   ToastMessage,
+  User,
 } from './types';
 
 const DRAFT_KEY = 'aegisrun.drafts.v2';
@@ -33,6 +43,7 @@ const SOLVED_KEY = 'aegisrun.solved.v1';
 const STARRED_KEY = 'aegisrun.starred.v1';
 const HISTORY_KEY = 'aegisrun.history.v2';
 const SETTINGS_KEY = 'aegisrun.settings.v1';
+const TOKEN_KEY = 'aegisrun.token.v1';
 
 const DEFAULT_SETTINGS: EditorSettings = {
   fontSize: 13.5,
@@ -101,6 +112,13 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsMode, setSettingsMode] = useState<'settings' | 'shortcuts'>('settings');
   const [diffEntry, setDiffEntry] = useState<HistoryEntry | null>(null);
+  const [authOpen, setAuthOpen] = useState(false);
+  const [token, setToken] = useState<string | null>(() => {
+    try { return localStorage.getItem(TOKEN_KEY); } catch { return null; }
+  });
+  const [user, setUser] = useState<User | null>(null);
+  const [authProviders, setAuthProviders] = useState<AuthProviders>({ database: false, github: false });
+  const draftSyncTimerRef = useRef<number | null>(null);
   const [maximizedPane, setMaximizedPane] = useState<'none' | 'problem' | 'editor' | 'console'>('none');
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
@@ -154,7 +172,71 @@ export default function App() {
   // Remove legacy v1 submission history once so old Run entries are cleared cleanly.
   useEffect(() => {
     try { localStorage.removeItem('aegisrun.history.v1'); } catch { /* ignore */ }
-  }, []);
+    fetchAuthProviders().then(setAuthProviders).catch(() => {});
+
+    // Handle GitHub OAuth redirect (?token=... or ?auth_error=...)
+    const params = new URLSearchParams(window.location.search);
+    const oauthToken = params.get('token');
+    const authErr = params.get('auth_error');
+    if (oauthToken) {
+      setToken(oauthToken);
+      try { localStorage.setItem(TOKEN_KEY, oauthToken); } catch { /* ignore */ }
+      window.history.replaceState({}, '', window.location.pathname);
+    } else if (authErr) {
+      pushToast('GitHub sign-in failed', 'error', authErr);
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+  }, [pushToast]);
+
+  // Hydrate user profile, synced badges/stars/drafts, and submit-only history when signed in.
+  useEffect(() => {
+    if (!token) {
+      setUser(null);
+      return;
+    }
+    let cancelled = false;
+    Promise.all([fetchMe(token), fetchUserSync(token), fetchUserSubmissions(token)])
+      .then(([me, syncState, subs]) => {
+        if (cancelled) return;
+        setUser(me);
+        if (syncState.solved.length > 0) {
+          setSolvedArr((prev) => Array.from(new Set([...prev, ...syncState.solved])));
+        }
+        if (syncState.starred.length > 0) {
+          setStarredArr((prev) => Array.from(new Set([...prev, ...syncState.starred])));
+        }
+        if (Object.keys(syncState.drafts).length > 0) {
+          setDrafts((prev) => ({ ...prev, ...syncState.drafts }));
+        }
+        setHistory(subs);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setToken(null);
+        setUser(null);
+        try { localStorage.removeItem(TOKEN_KEY); } catch { /* ignore */ }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [token]);
+
+  const handleAuthSuccess = useCallback(
+    (newToken: string, newUser: User) => {
+      setToken(newToken);
+      setUser(newUser);
+      try { localStorage.setItem(TOKEN_KEY, newToken); } catch { /* ignore */ }
+      pushToast(`Welcome, ${newUser.username}!`, 'success', 'Progress will sync across devices');
+    },
+    [pushToast],
+  );
+
+  const handleLogout = useCallback(() => {
+    setToken(null);
+    setUser(null);
+    try { localStorage.removeItem(TOKEN_KEY); } catch { /* ignore */ }
+    pushToast('Signed out', 'info');
+  }, [pushToast]);
 
   // Persist user data locally
   useEffect(() => {
@@ -280,11 +362,13 @@ export default function App() {
 
   const handleToggleStar = () => {
     if (!activeProblemId) return;
+    const nextStarred = !starredArr.includes(activeProblemId);
     setStarredArr((prev) =>
-      prev.includes(activeProblemId)
-        ? prev.filter((id) => id !== activeProblemId)
-        : [...prev, activeProblemId],
+      nextStarred ? [...prev, activeProblemId] : prev.filter((id) => id !== activeProblemId),
     );
+    if (token) {
+      saveUserStar(token, activeProblemId, nextStarred).catch(() => {});
+    }
   };
 
   const handleCopyText = async (label: string, text: string) => {
@@ -388,13 +472,16 @@ export default function App() {
       };
 
       try {
-        const resp = await submitCode({
-          problem_id: mode === 'custom' ? undefined : activeProblem.id,
-          mode,
-          language: runLang,
-          source_code: runCode,
-          custom_input: mode === 'custom' ? runStdin : undefined,
-        });
+        const resp = await submitCode(
+          {
+            problem_id: mode === 'custom' ? undefined : activeProblem.id,
+            mode,
+            language: runLang,
+            source_code: runCode,
+            custom_input: mode === 'custom' ? runStdin : undefined,
+          },
+          token,
+        );
         let receivedTerminal = false;
         wsRef.current = openJobSocket(resp.ws_url, {
           onEvent: (evt) => {
@@ -415,7 +502,7 @@ export default function App() {
         pushToast('Submission failed', 'error', msg);
       }
     },
-    [activeProblem, cleanupStreams, currentCode, isBusy, language, maximizedPane, pushToast, selectedInputIdx, testcases],
+    [activeProblem, cleanupStreams, currentCode, isBusy, language, maximizedPane, pushToast, selectedInputIdx, testcases, token],
   );
 
   const handleRunDefault = () => {
@@ -517,6 +604,9 @@ export default function App() {
         elapsedMs={elapsedMs}
         isFullscreen={isFullscreen}
         snowfallEnabled={settings.snowfall}
+        user={user}
+        onOpenAuth={() => setAuthOpen(true)}
+        onLogout={handleLogout}
         onOpenProblemDrawer={() => setDrawerOpen(true)}
         onPrevProblem={handlePrevProblem}
         onNextProblem={handleNextProblem}
@@ -570,6 +660,7 @@ export default function App() {
               onClearHistory={() => {
                 setHistory([]);
                 try { localStorage.removeItem(HISTORY_KEY); } catch { /* ignore */ }
+                if (token) clearUserSubmissions(token).catch(() => {});
                 pushToast('Submissions cleared', 'info');
               }}
               onOpenShortcuts={() => {
@@ -605,7 +696,19 @@ export default function App() {
                   settings={settings}
                   savedState={hasDraft ? 'saved' : 'saved'}
                   isMaximized={maximizedPane === 'editor'}
-                  onChange={(val) => setDrafts((prev) => ({ ...prev, [draftKey]: val }))}
+                  onChange={(val) => {
+                    setDrafts((prev) => ({ ...prev, [draftKey]: val }));
+                    if (token && activeProblemId) {
+                      if (draftSyncTimerRef.current !== null) {
+                        window.clearTimeout(draftSyncTimerRef.current);
+                      }
+                      const pid = activeProblemId;
+                      const lang = language;
+                      draftSyncTimerRef.current = window.setTimeout(() => {
+                        saveUserDraft(token, pid, lang, val).catch(() => {});
+                      }, 800);
+                    }
+                  }}
                   onReset={handleReset}
                   onCopyCode={() => handleCopyText('Code', currentCode)}
                   onToggleMaximize={() =>
@@ -699,6 +802,13 @@ export default function App() {
         currentCode={currentCode}
         onRestore={handleRestoreCode}
         onClose={() => setDiffEntry(null)}
+      />
+
+      <AuthModal
+        open={authOpen}
+        providers={authProviders}
+        onSuccess={handleAuthSuccess}
+        onClose={() => setAuthOpen(false)}
       />
 
       <ToastStack

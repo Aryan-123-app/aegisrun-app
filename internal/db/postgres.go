@@ -1,0 +1,523 @@
+package db
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"aegisrun/internal/models"
+	"aegisrun/internal/problems"
+)
+
+// ErrDuplicateEmail is returned when registering with an email that already exists.
+var ErrDuplicateEmail = errors.New("email is already registered")
+
+// ErrNotFound is returned when a requested record does not exist.
+var ErrNotFound = errors.New("record not found")
+
+// Store manages PostgreSQL persistence for users, problems, test cases, submissions, and sync state.
+type Store struct {
+	pool *pgxpool.Pool
+}
+
+// Connect opens a pooled connection to PostgreSQL (compatible with Neon, Supabase, and local Postgres).
+func Connect(ctx context.Context, databaseURL string) (*Store, error) {
+	poolCfg, err := pgxpool.ParseConfig(databaseURL)
+	if err != nil {
+		return nil, fmt.Errorf("parse DATABASE_URL: %w", err)
+	}
+	poolCfg.MaxConns = 8
+	poolCfg.MinConns = 1
+	poolCfg.MaxConnLifetime = 30 * time.Minute
+
+	pool, err := pgxpool.NewWithConfig(ctx, poolCfg)
+	if err != nil {
+		return nil, fmt.Errorf("open postgres pool: %w", err)
+	}
+	if err := pool.Ping(ctx); err != nil {
+		pool.Close()
+		return nil, fmt.Errorf("ping postgres: %w", err)
+	}
+	return &Store{pool: pool}, nil
+}
+
+// Close closes the connection pool.
+func (s *Store) Close() {
+	if s != nil && s.pool != nil {
+		s.pool.Close()
+	}
+}
+
+// Ping verifies database connectivity.
+func (s *Store) Ping(ctx context.Context) error {
+	return s.pool.Ping(ctx)
+}
+
+// Migrate creates all required tables idempotently.
+func (s *Store) Migrate(ctx context.Context) error {
+	const ddl = `
+CREATE TABLE IF NOT EXISTS users (
+	id            UUID PRIMARY KEY,
+	email         TEXT UNIQUE NOT NULL,
+	username      TEXT NOT NULL,
+	password_hash TEXT,
+	github_id     BIGINT UNIQUE,
+	avatar_url    TEXT NOT NULL DEFAULT '',
+	created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS problems (
+	id           TEXT PRIMARY KEY,
+	title        TEXT NOT NULL,
+	difficulty   TEXT NOT NULL,
+	description  TEXT NOT NULL,
+	constraints  JSONB NOT NULL DEFAULT '[]'::jsonb,
+	examples     JSONB NOT NULL DEFAULT '[]'::jsonb,
+	starter_code JSONB NOT NULL DEFAULT '{}'::jsonb,
+	sort_order   INT NOT NULL DEFAULT 0,
+	created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS test_cases (
+	id              SERIAL PRIMARY KEY,
+	problem_id      TEXT NOT NULL REFERENCES problems(id) ON DELETE CASCADE,
+	case_number     INT NOT NULL,
+	input           TEXT NOT NULL,
+	expected_output TEXT NOT NULL,
+	hidden          BOOLEAN NOT NULL DEFAULT FALSE,
+	UNIQUE (problem_id, case_number)
+);
+
+CREATE TABLE IF NOT EXISTS submissions (
+	id                  TEXT PRIMARY KEY,
+	user_id             UUID REFERENCES users(id) ON DELETE CASCADE,
+	problem_id          TEXT NOT NULL REFERENCES problems(id) ON DELETE CASCADE,
+	language            TEXT NOT NULL,
+	mode                TEXT NOT NULL,
+	source_code         TEXT NOT NULL,
+	verdict             TEXT NOT NULL,
+	passed_count        INT NOT NULL DEFAULT 0,
+	total_count         INT NOT NULL DEFAULT 0,
+	max_duration_ms     BIGINT NOT NULL DEFAULT 0,
+	compile_duration_ms BIGINT NOT NULL DEFAULT 0,
+	peak_memory_bytes   BIGINT NOT NULL DEFAULT 0,
+	result_json         JSONB NOT NULL DEFAULT '{}'::jsonb,
+	created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_submissions_user_created
+	ON submissions (user_id, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_submissions_user_problem
+	ON submissions (user_id, problem_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS user_problem_state (
+	user_id    UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+	problem_id TEXT NOT NULL REFERENCES problems(id) ON DELETE CASCADE,
+	starred    BOOLEAN NOT NULL DEFAULT FALSE,
+	solved     BOOLEAN NOT NULL DEFAULT FALSE,
+	drafts     JSONB NOT NULL DEFAULT '{}'::jsonb,
+	updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+	PRIMARY KEY (user_id, problem_id)
+);
+`
+	if _, err := s.pool.Exec(ctx, ddl); err != nil {
+		return fmt.Errorf("run schema migrations: %w", err)
+	}
+	return nil
+}
+
+// SeedFromCatalog populates problems and test_cases idempotently from the built-in catalog.
+func (s *Store) SeedFromCatalog(ctx context.Context, cat *problems.Catalog) error {
+	for idx, summary := range cat.List() {
+		full, ok := cat.GetFull(summary.ID)
+		if !ok {
+			continue
+		}
+		constraintsJSON, _ := json.Marshal(full.Constraints)
+		examplesJSON, _ := json.Marshal(full.Examples)
+		starterJSON, _ := json.Marshal(full.StarterCode)
+
+		_, err := s.pool.Exec(ctx, `
+			INSERT INTO problems (id, title, difficulty, description, constraints, examples, starter_code, sort_order)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+			ON CONFLICT (id) DO NOTHING
+		`, full.ID, full.Title, full.Difficulty, full.Description, constraintsJSON, examplesJSON, starterJSON, idx+1)
+		if err != nil {
+			return fmt.Errorf("seed problem %s: %w", full.ID, err)
+		}
+
+		for _, tc := range full.TestCases {
+			_, err := s.pool.Exec(ctx, `
+				INSERT INTO test_cases (problem_id, case_number, input, expected_output, hidden)
+				VALUES ($1, $2, $3, $4, $5)
+				ON CONFLICT (problem_id, case_number) DO NOTHING
+			`, full.ID, tc.ID, tc.Input, tc.ExpectedOutput, tc.Hidden)
+			if err != nil {
+				return fmt.Errorf("seed test case %s#%d: %w", full.ID, tc.ID, err)
+			}
+		}
+	}
+	return nil
+}
+
+// --- Users ---
+
+func (s *Store) CreateUser(ctx context.Context, email, username, passwordHash string) (models.User, error) {
+	email = strings.ToLower(strings.TrimSpace(email))
+	username = strings.TrimSpace(username)
+	id := uuid.NewString()
+
+	var u models.User
+	err := s.pool.QueryRow(ctx, `
+		INSERT INTO users (id, email, username, password_hash)
+		VALUES ($1, $2, $3, $4)
+		RETURNING id, email, username, avatar_url, github_id, created_at
+	`, id, email, username, passwordHash).Scan(&u.ID, &u.Email, &u.Username, &u.AvatarURL, &u.GitHubID, &u.CreatedAt)
+	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			return models.User{}, ErrDuplicateEmail
+		}
+		return models.User{}, fmt.Errorf("create user: %w", err)
+	}
+	return u, nil
+}
+
+func (s *Store) GetUserByEmailWithHash(ctx context.Context, email string) (models.User, string, error) {
+	email = strings.ToLower(strings.TrimSpace(email))
+	var u models.User
+	var hash *string
+	err := s.pool.QueryRow(ctx, `
+		SELECT id, email, username, avatar_url, github_id, created_at, password_hash
+		FROM users WHERE email = $1
+	`, email).Scan(&u.ID, &u.Email, &u.Username, &u.AvatarURL, &u.GitHubID, &u.CreatedAt, &hash)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return models.User{}, "", ErrNotFound
+		}
+		return models.User{}, "", err
+	}
+	pw := ""
+	if hash != nil {
+		pw = *hash
+	}
+	return u, pw, nil
+}
+
+func (s *Store) GetUserByID(ctx context.Context, id string) (models.User, error) {
+	var u models.User
+	err := s.pool.QueryRow(ctx, `
+		SELECT id, email, username, avatar_url, github_id, created_at
+		FROM users WHERE id = $1
+	`, id).Scan(&u.ID, &u.Email, &u.Username, &u.AvatarURL, &u.GitHubID, &u.CreatedAt)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return models.User{}, ErrNotFound
+		}
+		return models.User{}, err
+	}
+	return u, nil
+}
+
+func (s *Store) UpsertGitHubUser(ctx context.Context, githubID int64, email, username, avatarURL string) (models.User, error) {
+	email = strings.ToLower(strings.TrimSpace(email))
+	if email == "" {
+		email = fmt.Sprintf("github-%d@users.noreply.github.com", githubID)
+	}
+	var u models.User
+	// First check if github_id already exists.
+	err := s.pool.QueryRow(ctx, `
+		UPDATE users SET username = $2, avatar_url = $3
+		WHERE github_id = $1
+		RETURNING id, email, username, avatar_url, github_id, created_at
+	`, githubID, username, avatarURL).Scan(&u.ID, &u.Email, &u.Username, &u.AvatarURL, &u.GitHubID, &u.CreatedAt)
+	if err == nil {
+		return u, nil
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return models.User{}, err
+	}
+
+	// Link to an existing account with the same email, or create a new user.
+	id := uuid.NewString()
+	err = s.pool.QueryRow(ctx, `
+		INSERT INTO users (id, email, username, github_id, avatar_url)
+		VALUES ($1, $2, $3, $4, $5)
+		ON CONFLICT (email) DO UPDATE
+		SET github_id = EXCLUDED.github_id,
+		    avatar_url = CASE WHEN EXCLUDED.avatar_url <> '' THEN EXCLUDED.avatar_url ELSE users.avatar_url END
+		RETURNING id, email, username, avatar_url, github_id, created_at
+	`, id, email, username, githubID, avatarURL).Scan(&u.ID, &u.Email, &u.Username, &u.AvatarURL, &u.GitHubID, &u.CreatedAt)
+	if err != nil {
+		return models.User{}, fmt.Errorf("upsert github user: %w", err)
+	}
+	return u, nil
+}
+
+// --- Problems (implements same contract as *problems.Catalog) ---
+
+func (s *Store) List() []models.Problem {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	rows, err := s.pool.Query(ctx, `
+		SELECT id, title, difficulty, description, constraints, examples, starter_code
+		FROM problems ORDER BY sort_order ASC, id ASC
+	`)
+	if err != nil {
+		return nil
+	}
+	defer rows.Close()
+
+	var out []models.Problem
+	for rows.Next() {
+		p, err := scanProblem(rows)
+		if err != nil {
+			continue
+		}
+		tcs, _ := s.loadTestCases(ctx, p.ID, false)
+		p.TestCases = tcs
+		out = append(out, p)
+	}
+	return out
+}
+
+func (s *Store) GetPublic(id string) (models.Problem, bool) {
+	return s.getProblem(id, false)
+}
+
+func (s *Store) GetFull(id string) (models.Problem, bool) {
+	return s.getProblem(id, true)
+}
+
+func (s *Store) getProblem(id string, includeHidden bool) (models.Problem, bool) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	row := s.pool.QueryRow(ctx, `
+		SELECT id, title, difficulty, description, constraints, examples, starter_code
+		FROM problems WHERE id = $1
+	`, id)
+	p, err := scanProblem(row)
+	if err != nil {
+		return models.Problem{}, false
+	}
+	tcs, err := s.loadTestCases(ctx, p.ID, includeHidden)
+	if err != nil {
+		return models.Problem{}, false
+	}
+	p.TestCases = tcs
+	return p, true
+}
+
+type rowScanner interface {
+	Scan(dest ...any) error
+}
+
+func scanProblem(r rowScanner) (models.Problem, error) {
+	var p models.Problem
+	var cJSON, eJSON, sJSON []byte
+	if err := r.Scan(&p.ID, &p.Title, &p.Difficulty, &p.Description, &cJSON, &eJSON, &sJSON); err != nil {
+		return models.Problem{}, err
+	}
+	_ = json.Unmarshal(cJSON, &p.Constraints)
+	_ = json.Unmarshal(eJSON, &p.Examples)
+	_ = json.Unmarshal(sJSON, &p.StarterCode)
+	return p, nil
+}
+
+func (s *Store) loadTestCases(ctx context.Context, problemID string, includeHidden bool) ([]models.TestCase, error) {
+	query := `SELECT case_number, input, expected_output, hidden FROM test_cases WHERE problem_id = $1`
+	if !includeHidden {
+		query += ` AND hidden = FALSE`
+	}
+	query += ` ORDER BY case_number ASC`
+
+	rows, err := s.pool.Query(ctx, query, problemID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []models.TestCase
+	for rows.Next() {
+		var tc models.TestCase
+		if err := rows.Scan(&tc.ID, &tc.Input, &tc.ExpectedOutput, &tc.Hidden); err != nil {
+			continue
+		}
+		out = append(out, tc)
+	}
+	return out, nil
+}
+
+// --- Submissions (submit-only persistence) ---
+
+func (s *Store) SaveSubmission(ctx context.Context, sub models.Submission, res *models.JudgeResult) error {
+	if sub.Mode != models.ModeSubmit || sub.ProblemID == "" || res == nil {
+		return nil
+	}
+	resultBytes, err := json.Marshal(res)
+	if err != nil {
+		return err
+	}
+
+	var userID *string
+	if strings.TrimSpace(sub.UserID) != "" {
+		uid := strings.TrimSpace(sub.UserID)
+		userID = &uid
+	}
+
+	_, err = s.pool.Exec(ctx, `
+		INSERT INTO submissions (
+			id, user_id, problem_id, language, mode, source_code,
+			verdict, passed_count, total_count, max_duration_ms,
+			compile_duration_ms, peak_memory_bytes, result_json
+		) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+		ON CONFLICT (id) DO NOTHING
+	`,
+		sub.ID, userID, sub.ProblemID, string(sub.Language), string(sub.Mode), sub.SourceCode,
+		string(res.Verdict), res.PassedCount, res.TotalCount, res.MaxDurationMs,
+		res.CompileDurationMs, int64(res.PeakMemoryBytes), resultBytes,
+	)
+	if err != nil {
+		return fmt.Errorf("save submission %s: %w", sub.ID, err)
+	}
+
+	if userID != nil && res.Verdict == models.VerdictAccepted {
+		_, _ = s.pool.Exec(ctx, `
+			INSERT INTO user_problem_state (user_id, problem_id, solved, updated_at)
+			VALUES ($1, $2, TRUE, NOW())
+			ON CONFLICT (user_id, problem_id)
+			DO UPDATE SET solved = TRUE, updated_at = NOW()
+		`, *userID, sub.ProblemID)
+	}
+	return nil
+}
+
+func (s *Store) ListUserSubmissions(ctx context.Context, userID, problemID string, limit int) ([]models.SubmissionRecord, error) {
+	if limit <= 0 || limit > 100 {
+		limit = 40
+	}
+	var rows pgx.Rows
+	var err error
+	if problemID != "" {
+		rows, err = s.pool.Query(ctx, `
+			SELECT s.id, s.problem_id, p.title, s.language, s.mode, s.source_code, s.result_json, s.created_at
+			FROM submissions s
+			JOIN problems p ON p.id = s.problem_id
+			WHERE s.user_id = $1 AND s.problem_id = $2
+			ORDER BY s.created_at DESC
+			LIMIT $3
+		`, userID, problemID, limit)
+	} else {
+		rows, err = s.pool.Query(ctx, `
+			SELECT s.id, s.problem_id, p.title, s.language, s.mode, s.source_code, s.result_json, s.created_at
+			FROM submissions s
+			JOIN problems p ON p.id = s.problem_id
+			WHERE s.user_id = $1
+			ORDER BY s.created_at DESC
+			LIMIT $2
+		`, userID, limit)
+	}
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := make([]models.SubmissionRecord, 0)
+	for rows.Next() {
+		var rec models.SubmissionRecord
+		var lang string
+		var resJSON []byte
+		if err := rows.Scan(&rec.JobID, &rec.ProblemID, &rec.ProblemTitle, &lang, &rec.Mode, &rec.SourceCode, &resJSON, &rec.CreatedAt); err != nil {
+			continue
+		}
+		rec.Language = models.Language(lang)
+		_ = json.Unmarshal(resJSON, &rec.Result)
+		out = append(out, rec)
+	}
+	return out, nil
+}
+
+func (s *Store) ClearUserSubmissions(ctx context.Context, userID, problemID string) error {
+	var err error
+	if problemID != "" {
+		_, err = s.pool.Exec(ctx, `DELETE FROM submissions WHERE user_id = $1 AND problem_id = $2`, userID, problemID)
+	} else {
+		_, err = s.pool.Exec(ctx, `DELETE FROM submissions WHERE user_id = $1`, userID)
+	}
+	return err
+}
+
+// --- User Problem Sync (solved badges, stars, drafts) ---
+
+func (s *Store) GetUserSync(ctx context.Context, userID string) (models.UserProblemSync, error) {
+	syncState := models.UserProblemSync{
+		Solved:  make([]string, 0),
+		Starred: make([]string, 0),
+		Drafts:  make(map[string]string),
+	}
+
+	rows, err := s.pool.Query(ctx, `
+		SELECT problem_id, solved, starred, drafts
+		FROM user_problem_state
+		WHERE user_id = $1
+	`, userID)
+	if err != nil {
+		return syncState, err
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var problemID string
+		var solved, starred bool
+		var draftsJSON []byte
+		if err := rows.Scan(&problemID, &solved, &starred, &draftsJSON); err != nil {
+			continue
+		}
+		if solved {
+			syncState.Solved = append(syncState.Solved, problemID)
+		}
+		if starred {
+			syncState.Starred = append(syncState.Starred, problemID)
+		}
+		var perLang map[string]string
+		if json.Unmarshal(draftsJSON, &perLang) == nil {
+			for lang, code := range perLang {
+				syncState.Drafts[problemID+":"+lang] = code
+			}
+		}
+	}
+	return syncState, nil
+}
+
+func (s *Store) SetUserStar(ctx context.Context, userID, problemID string, starred bool) error {
+	_, err := s.pool.Exec(ctx, `
+		INSERT INTO user_problem_state (user_id, problem_id, starred, updated_at)
+		VALUES ($1, $2, $3, NOW())
+		ON CONFLICT (user_id, problem_id)
+		DO UPDATE SET starred = EXCLUDED.starred, updated_at = NOW()
+	`, userID, problemID, starred)
+	return err
+}
+
+func (s *Store) SetUserDraft(ctx context.Context, userID, problemID, language, code string) error {
+	patch, _ := json.Marshal(map[string]string{language: code})
+	_, err := s.pool.Exec(ctx, `
+		INSERT INTO user_problem_state (user_id, problem_id, drafts, updated_at)
+		VALUES ($1, $2, $3::jsonb, NOW())
+		ON CONFLICT (user_id, problem_id)
+		DO UPDATE SET drafts = user_problem_state.drafts || EXCLUDED.drafts, updated_at = NOW()
+	`, userID, problemID, patch)
+	return err
+}
+

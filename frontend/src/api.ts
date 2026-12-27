@@ -1,6 +1,21 @@
-import { HealthResponse, Language, Problem, StatusEvent, SubmissionMode, SubmitResponse } from './types';
+import {
+  AuthProviders,
+  HealthResponse,
+  HistoryEntry,
+  Language,
+  Problem,
+  StatusEvent,
+  SubmissionMode,
+  SubmitResponse,
+  User,
+  UserSyncState,
+} from './types';
 
-const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined)?.replace(/\/$/, '') || '';
+export const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined)?.replace(/\/$/, '') || '';
+
+function authHeaders(token?: string | null): Record<string, string> {
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
 
 export async function fetchHealth(): Promise<HealthResponse> {
   const res = await fetch(`${API_BASE}/api/health`);
@@ -19,16 +34,19 @@ export async function fetchProblems(): Promise<Problem[]> {
   return data.problems ?? [];
 }
 
-export async function submitCode(payload: {
-  problem_id?: string;
-  mode: SubmissionMode;
-  language: Language;
-  source_code: string;
-  custom_input?: string;
-}): Promise<SubmitResponse> {
+export async function submitCode(
+  payload: {
+    problem_id?: string;
+    mode: SubmissionMode;
+    language: Language;
+    source_code: string;
+    custom_input?: string;
+  },
+  token?: string | null,
+): Promise<SubmitResponse> {
   const res = await fetch(`${API_BASE}/api/submit`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...authHeaders(token) },
     body: JSON.stringify(payload),
   });
   const data = await res.json();
@@ -36,6 +54,91 @@ export async function submitCode(payload: {
     throw new Error(data?.error || `Submit failed (${res.status})`);
   }
   return data as SubmitResponse;
+}
+
+// --- Auth & Cross-Device Sync API ---
+
+export async function fetchAuthProviders(): Promise<AuthProviders> {
+  const res = await fetch(`${API_BASE}/api/auth/providers`);
+  if (!res.ok) return { database: false, github: false };
+  return res.json();
+}
+
+export async function registerUser(payload: {
+  email: string;
+  username: string;
+  password: string;
+}): Promise<{ token: string; user: User }> {
+  const res = await fetch(`${API_BASE}/api/auth/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data?.error || 'Registration failed');
+  return data;
+}
+
+export async function loginUser(payload: {
+  email: string;
+  password: string;
+}): Promise<{ token: string; user: User }> {
+  const res = await fetch(`${API_BASE}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data?.error || 'Login failed');
+  return data;
+}
+
+export async function fetchMe(token: string): Promise<User> {
+  const res = await fetch(`${API_BASE}/api/auth/me`, { headers: authHeaders(token) });
+  if (!res.ok) throw new Error('Session expired');
+  const data = (await res.json()) as { user: User };
+  return data.user;
+}
+
+export async function fetchUserSync(token: string): Promise<UserSyncState> {
+  const res = await fetch(`${API_BASE}/api/user/state`, { headers: authHeaders(token) });
+  if (!res.ok) throw new Error('Failed to load user state');
+  return res.json();
+}
+
+export async function saveUserStar(token: string, problemId: string, starred: boolean): Promise<void> {
+  await fetch(`${API_BASE}/api/user/star/${encodeURIComponent(problemId)}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...authHeaders(token) },
+    body: JSON.stringify({ starred }),
+  });
+}
+
+export async function saveUserDraft(
+  token: string,
+  problemId: string,
+  language: Language,
+  code: string,
+): Promise<void> {
+  await fetch(`${API_BASE}/api/user/draft/${encodeURIComponent(problemId)}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...authHeaders(token) },
+    body: JSON.stringify({ language, code }),
+  });
+}
+
+export async function fetchUserSubmissions(token: string): Promise<HistoryEntry[]> {
+  const res = await fetch(`${API_BASE}/api/user/submissions`, { headers: authHeaders(token) });
+  if (!res.ok) return [];
+  const data = (await res.json()) as { submissions: Omit<HistoryEntry, 'events'>[] };
+  return (data.submissions ?? []).map((s) => ({ ...s, events: [] }));
+}
+
+export async function clearUserSubmissions(token: string): Promise<void> {
+  await fetch(`${API_BASE}/api/user/submissions`, {
+    method: 'DELETE',
+    headers: authHeaders(token),
+  });
 }
 
 export async function fetchSubmissionSnapshot(jobId: string): Promise<StatusEvent | null> {

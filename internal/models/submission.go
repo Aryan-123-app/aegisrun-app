@@ -39,6 +39,7 @@ const (
 // Submission represents a user's code execution request entering the platform.
 type Submission struct {
 	ID          string         `json:"id"`
+	UserID      string         `json:"user_id,omitempty"`
 	ProblemID   string         `json:"problem_id,omitempty"`
 	Mode        SubmissionMode `json:"mode,omitempty"`
 	Language    Language       `json:"language"`
@@ -46,6 +47,35 @@ type Submission struct {
 	TestCases   []TestCase     `json:"test_cases,omitempty"`
 	CustomInput string         `json:"custom_input,omitempty"`
 	CreatedAt   time.Time      `json:"created_at"`
+}
+
+// User represents an authenticated AegisRun account stored in PostgreSQL.
+type User struct {
+	ID        string    `json:"id"`
+	Email     string    `json:"email"`
+	Username  string    `json:"username"`
+	AvatarURL string    `json:"avatar_url,omitempty"`
+	GitHubID  *int64    `json:"github_id,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+// SubmissionRecord is a persisted submit-mode record returned to the user's Submissions tab.
+type SubmissionRecord struct {
+	JobID        string      `json:"job_id"`
+	ProblemID    string      `json:"problem_id"`
+	ProblemTitle string      `json:"problem_title"`
+	Language     Language    `json:"language"`
+	Mode         string      `json:"mode"`
+	SourceCode   string      `json:"source_code"`
+	Result       JudgeResult `json:"result"`
+	CreatedAt    time.Time   `json:"created_at"`
+}
+
+// UserProblemSync holds a user's cross-device solved badges, stars, and per-language drafts.
+type UserProblemSync struct {
+	Solved  []string            `json:"solved"`
+	Starred []string            `json:"starred"`
+	Drafts  map[string]string   `json:"drafts"`
 }
 
 // Problem describes a coding challenge served by GET /api/problems (in-memory in Phase 2, Postgres in Phase 3).

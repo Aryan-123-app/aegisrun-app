@@ -127,6 +127,25 @@ export interface ToastMessage {
   tone: 'info' | 'success' | 'warning' | 'error';
 }
 
+export interface User {
+  id: string;
+  email: string;
+  username: string;
+  avatar_url?: string;
+  created_at: string;
+}
+
+export interface AuthProviders {
+  database: boolean;
+  github: boolean;
+}
+
+export interface UserSyncState {
+  solved: string[];
+  starred: string[];
+  drafts: Record<string, string>;
+}
+
 export interface LanguageMeta {
   id: Language;
   label: string;

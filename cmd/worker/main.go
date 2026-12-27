@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"aegisrun/internal/config"
+	"aegisrun/internal/db"
 	"aegisrun/internal/queue"
 	"aegisrun/internal/sandbox"
 	"aegisrun/internal/worker"
@@ -75,5 +76,18 @@ func main() {
 		cancel()
 	}()
 
-	worker.RunPool(ctx, cfg, redisClient, exec)
+	var saver worker.SubmissionSaver
+	if cfg.DatabaseURL != "" {
+		dbCtx, dbCancel := context.WithTimeout(context.Background(), 10*time.Second)
+		store, err := db.Connect(dbCtx, cfg.DatabaseURL)
+		dbCancel()
+		if err != nil {
+			log.Fatalf("[worker] failed to connect to PostgreSQL: %v", err)
+		}
+		defer store.Close()
+		saver = store
+		log.Printf("[worker] connected to PostgreSQL for submission persistence")
+	}
+
+	worker.RunPool(ctx, cfg, redisClient, exec, saver)
 }

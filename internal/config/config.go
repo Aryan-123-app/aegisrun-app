@@ -24,6 +24,13 @@ type Config struct {
 	VercelSnapshotID    string
 	VercelRuntime       string
 
+	DatabaseURL         string
+	JWTSecret           string
+	GitHubClientID      string
+	GitHubClientSecret  string
+	GitHubCallbackURL   string
+	FrontendURL         string
+
 	RedisAddr           string
 	RedisPassword       string
 	RedisDB             int
@@ -74,6 +81,13 @@ func Load() Config {
 		VercelTeamID:        strings.TrimSpace(os.Getenv("VERCEL_TEAM_ID")),
 		VercelSnapshotID:    strings.TrimSpace(os.Getenv("VERCEL_SANDBOX_SNAPSHOT_ID")),
 		VercelRuntime:       getEnv("VERCEL_SANDBOX_RUNTIME", "python3.13"),
+
+		DatabaseURL:         strings.TrimSpace(os.Getenv("DATABASE_URL")),
+		JWTSecret:           strings.TrimSpace(os.Getenv("JWT_SECRET")),
+		GitHubClientID:      strings.TrimSpace(os.Getenv("GITHUB_CLIENT_ID")),
+		GitHubClientSecret:  strings.TrimSpace(os.Getenv("GITHUB_CLIENT_SECRET")),
+		GitHubCallbackURL:   strings.TrimSpace(os.Getenv("GITHUB_CALLBACK_URL")),
+		FrontendURL:         strings.TrimSpace(os.Getenv("FRONTEND_URL")),
 		RedisAddr:           getEnv("REDIS_ADDR", "localhost:6379"),
 		RedisPassword:       os.Getenv("REDIS_PASSWORD"),
 		RedisDB:             getEnvInt("REDIS_DB", 0),

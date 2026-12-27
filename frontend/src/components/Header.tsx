@@ -7,6 +7,8 @@ import {
   Flame,
   List,
   Loader2,
+  LogIn,
+  LogOut,
   Maximize,
   Minimize,
   Pause,
@@ -18,7 +20,7 @@ import {
   Snowflake,
   Timer,
 } from 'lucide-react';
-import { Problem, SubmissionMode } from '../types';
+import { Problem, SubmissionMode, User } from '../types';
 
 interface HeaderProps {
   problems: Problem[];
@@ -29,6 +31,9 @@ interface HeaderProps {
   elapsedMs: number;
   isFullscreen: boolean;
   snowfallEnabled: boolean;
+  user: User | null;
+  onOpenAuth: () => void;
+  onLogout: () => void;
   onOpenProblemDrawer: () => void;
   onPrevProblem: () => void;
   onNextProblem: () => void;
@@ -56,6 +61,9 @@ export function Header({
   elapsedMs,
   isFullscreen,
   snowfallEnabled,
+  user,
+  onOpenAuth,
+  onLogout,
   onOpenProblemDrawer,
   onPrevProblem,
   onNextProblem,
@@ -68,9 +76,11 @@ export function Header({
   onToggleSnowfall,
 }: HeaderProps) {
   const [timerOpen, setTimerOpen] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [timerRunning, setTimerRunning] = useState(false);
   const [timerSeconds, setTimerSeconds] = useState(0);
   const timerRef = useRef<HTMLDivElement>(null);
+  const userRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!timerRunning) return;
@@ -82,6 +92,9 @@ export function Header({
     const onClickOutside = (e: MouseEvent) => {
       if (timerRef.current && !timerRef.current.contains(e.target as Node)) {
         setTimerOpen(false);
+      }
+      if (userRef.current && !userRef.current.contains(e.target as Node)) {
+        setUserMenuOpen(false);
       }
     };
     window.addEventListener('mousedown', onClickOutside);
@@ -310,6 +323,65 @@ export function Header({
             <Maximize className="w-3.5 h-3.5" />
           )}
         </button>
+
+        {/* Auth / Profile Menu */}
+        {user ? (
+          <div ref={userRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setUserMenuOpen((v) => !v)}
+              title={user.email}
+              className="h-8 pl-1 pr-2 inline-flex items-center gap-1.5 rounded-lg bg-obsidian-875/90 hover:bg-obsidian-800 border border-obsidian-700/80 transition"
+            >
+              {user.avatar_url ? (
+                <img
+                  src={user.avatar_url}
+                  alt={user.username}
+                  className="w-6 h-6 rounded-md object-cover"
+                />
+              ) : (
+                <span className="w-6 h-6 rounded-md bg-gradient-to-br from-cyan-500/40 to-emerald-500/40 text-[11px] font-semibold text-white inline-flex items-center justify-center uppercase">
+                  {user.username.slice(0, 1)}
+                </span>
+              )}
+              <span className="hidden md:inline text-xs font-medium text-slate-200 max-w-[90px] truncate">
+                {user.username}
+              </span>
+            </button>
+
+            {userMenuOpen && (
+              <div className="absolute right-0 top-10 w-52 rounded-xl border border-obsidian-700 bg-obsidian-850 shadow-2xl p-2 animate-fade-up z-50">
+                <div className="px-2.5 py-2 border-b border-obsidian-700/70 mb-1.5">
+                  <div className="text-xs font-semibold text-white truncate">{user.username}</div>
+                  <div className="text-[11px] text-slate-400 truncate">{user.email}</div>
+                  <div className="text-[10px] font-mono text-emerald-400 mt-1">
+                    Synced across devices
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUserMenuOpen(false);
+                    onLogout();
+                  }}
+                  className="w-full px-2.5 py-1.5 rounded-lg text-xs text-rose-300 hover:bg-rose-500/10 inline-flex items-center gap-2 transition"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  Sign Out
+                </button>
+              </div>
+            )}
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={onOpenAuth}
+            className="h-8 px-2.5 inline-flex items-center gap-1.5 rounded-lg bg-obsidian-875/90 hover:bg-obsidian-800 border border-obsidian-700/80 text-xs font-medium text-slate-200 transition"
+          >
+            <LogIn className="w-3.5 h-3.5 text-cyan-400" />
+            <span className="hidden sm:inline">Sign In</span>
+          </button>
+        )}
       </div>
     </header>
   );

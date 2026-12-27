@@ -25,8 +25,17 @@ type JobStore interface {
 	PublishEvent(ctx context.Context, evt models.StatusEvent) error
 }
 
+// SubmissionSaver persists completed submit-mode runs (e.g. PostgreSQL). Optional.
+type SubmissionSaver interface {
+	SaveSubmission(ctx context.Context, sub models.Submission, res *models.JudgeResult) error
+}
+
 // RunPool launches cfg.WorkerCount goroutines consuming jobs until ctx is canceled.
-func RunPool(ctx context.Context, cfg config.Config, store JobStore, executor Executor) {
+func RunPool(ctx context.Context, cfg config.Config, store JobStore, executor Executor, savers ...SubmissionSaver) {
+	var saver SubmissionSaver
+	if len(savers) > 0 {
+		saver = savers[0]
+	}
 	grader := judge.NewGrader(executor)
 	log.Printf("[worker] starting %d worker goroutine(s) (queue=%s, sandbox=%s, exec_timeout=%s, compile_timeout=%s)",
 		cfg.WorkerCount, cfg.QueueDriver, cfg.SandboxDriver, cfg.ExecTimeout, cfg.CompileTimeout)
@@ -36,7 +45,7 @@ func RunPool(ctx context.Context, cfg config.Config, store JobStore, executor Ex
 		wg.Add(1)
 		go func(workerID int) {
 			defer wg.Done()
-			runLoop(ctx, workerID, cfg, store, executor, grader)
+			runLoop(ctx, workerID, cfg, store, executor, grader, saver)
 		}(id)
 	}
 	wg.Wait()
@@ -50,6 +59,7 @@ func runLoop(
 	store JobStore,
 	executor Executor,
 	grader *judge.Grader,
+	saver SubmissionSaver,
 ) {
 	for {
 		if ctx.Err() != nil {
@@ -69,7 +79,7 @@ func runLoop(
 			continue
 		}
 
-		processJob(workerID, cfg, store, executor, grader, *sub)
+		processJob(workerID, cfg, store, executor, grader, saver, *sub)
 	}
 }
 
@@ -79,6 +89,7 @@ func processJob(
 	store JobStore,
 	executor Executor,
 	grader *judge.Grader,
+	saver SubmissionSaver,
 	sub models.Submission,
 ) {
 	log.Printf("[worker-%d] job=%s lang=%s mode=%s driver=%s started",
@@ -142,6 +153,15 @@ func processJob(
 
 	log.Printf("[worker-%d] job=%s verdict=%s passed=%d/%d max_ms=%d mem=%dB",
 		workerID, sub.ID, result.Verdict, result.PassedCount, result.TotalCount, result.MaxDurationMs, result.PeakMemoryBytes)
+
+	// Only persist submit-mode runs (never Run or Custom checks).
+	if saver != nil && sub.Mode == models.ModeSubmit && sub.ProblemID != "" {
+		saveCtx, saveCancel := context.WithTimeout(context.Background(), 5*time.Second)
+		if err := saver.SaveSubmission(saveCtx, sub, result); err != nil {
+			log.Printf("[worker-%d] job=%s save submission error: %v", workerID, sub.ID, err)
+		}
+		saveCancel()
+	}
 
 	publish(models.StatusEvent{
 		Stage:    "Completed",

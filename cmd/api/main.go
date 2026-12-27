@@ -11,7 +11,9 @@ import (
 	"time"
 
 	"aegisrun/internal/api"
+	"aegisrun/internal/auth"
 	"aegisrun/internal/config"
+	"aegisrun/internal/db"
 	"aegisrun/internal/problems"
 	"aegisrun/internal/queue"
 	"aegisrun/internal/sandbox"
@@ -54,6 +56,50 @@ func main() {
 		log.Fatalf("[api] unsupported QUEUE_DRIVER=%q (expected: redis, memory)", cfg.QueueDriver)
 	}
 	defer q.Close()
+
+	// Optional PostgreSQL persistence (Neon / Supabase / local Postgres).
+	// Falls back cleanly to in-memory catalog when DATABASE_URL is empty.
+	seedCatalog := problems.DefaultCatalog()
+	var problemCatalog api.ProblemCatalog = seedCatalog
+	var pgStore *db.Store
+	var saver worker.SubmissionSaver
+	var userStore api.UserStore
+
+	if cfg.DatabaseURL != "" {
+		dbCtx, dbCancel := context.WithTimeout(context.Background(), 15*time.Second)
+		store, err := db.Connect(dbCtx, cfg.DatabaseURL)
+		if err != nil {
+			dbCancel()
+			log.Fatalf("[api] failed to connect to PostgreSQL: %v", err)
+		}
+		if err := store.Migrate(dbCtx); err != nil {
+			dbCancel()
+			store.Close()
+			log.Fatalf("[api] failed to migrate PostgreSQL schema: %v", err)
+		}
+		if err := store.SeedFromCatalog(dbCtx, seedCatalog); err != nil {
+			dbCancel()
+			store.Close()
+			log.Fatalf("[api] failed to seed problems: %v", err)
+		}
+		dbCancel()
+		pgStore = store
+		problemCatalog = store
+		userStore = store
+		saver = store
+		defer pgStore.Close()
+		log.Printf("[api] connected to PostgreSQL, schema migrated & problems seeded")
+	} else {
+		log.Printf("[api] DATABASE_URL not set; running with in-memory problem catalog (auth/sync disabled)")
+	}
+
+	jwtManager := auth.NewManager(cfg.JWTSecret)
+	authHandler := api.NewAuthHandler(userStore, jwtManager, api.GitHubOAuthConfig{
+		ClientID:     cfg.GitHubClientID,
+		ClientSecret: cfg.GitHubClientSecret,
+		CallbackURL:  cfg.GitHubCallbackURL,
+		FrontendURL:  cfg.FrontendURL,
+	})
 
 	workerCtx, workerCancel := context.WithCancel(context.Background())
 	defer workerCancel()
@@ -105,14 +151,13 @@ func main() {
 		default:
 			log.Fatalf("[api] unsupported SANDBOX_DRIVER=%q (expected: docker, vercel, judge0, wandbox)", cfg.SandboxDriver)
 		}
-		go worker.RunPool(workerCtx, cfg, q, exec)
+		go worker.RunPool(workerCtx, cfg, q, exec, saver)
 	}
 	if closer != nil {
 		defer closer()
 	}
 
-	catalog := problems.DefaultCatalog()
-	router := api.NewRouter(q, catalog, cfg.AllowedOrigins)
+	router := api.NewRouter(q, problemCatalog, cfg.AllowedOrigins, authHandler)
 
 	srv := &http.Server{
 		Addr:         cfg.APIPort,
@@ -123,8 +168,8 @@ func main() {
 	}
 
 	go func() {
-		log.Printf("[api] listening on %s (queue=%s, sandbox=%s, embedded_worker=%v)",
-			cfg.APIPort, cfg.QueueDriver, cfg.SandboxDriver, cfg.EmbeddedWorker)
+		log.Printf("[api] listening on %s (queue=%s, sandbox=%s, embedded_worker=%v, db=%v)",
+			cfg.APIPort, cfg.QueueDriver, cfg.SandboxDriver, cfg.EmbeddedWorker, pgStore != nil)
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Fatalf("[api] server error: %v", err)
 		}
