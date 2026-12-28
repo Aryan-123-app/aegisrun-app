@@ -592,7 +592,7 @@ func fetchGitHubProfile(ctx context.Context, accessToken string) (githubUserResp
 	}
 	req.Header.Set("Authorization", "Bearer "+accessToken)
 	req.Header.Set("Accept", "application/vnd.github+json")
-	req.Header.Set("User-Agent", "AegisRun/1.0")
+	req.Header.Set("User-Agent", "QODEX/1.0")
 
 	resp, err := oauthHTTPClient.Do(req)
 	if err != nil {
@@ -610,7 +610,7 @@ func fetchGitHubProfile(ctx context.Context, accessToken string) (githubUserResp
 		if emailReq, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://api.github.com/user/emails", nil); err == nil {
 			emailReq.Header.Set("Authorization", "Bearer "+accessToken)
 			emailReq.Header.Set("Accept", "application/vnd.github+json")
-			emailReq.Header.Set("User-Agent", "AegisRun/1.0")
+			emailReq.Header.Set("User-Agent", "QODEX/1.0")
 			if eresp, err := oauthHTTPClient.Do(emailReq); err == nil {
 				defer eresp.Body.Close()
 				if eresp.StatusCode >= 200 && eresp.StatusCode < 300 {

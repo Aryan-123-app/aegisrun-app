@@ -1,4 +1,6 @@
-# AegisRun
+# QODEX
+
+> **Where Logic earns its worth.**
 
 A fault-tolerant **Remote Code Execution (RCE)** and automated judging engine built with **Go**, **Docker Engine SDK**, **Redis 7**, **Gin**, and **Gorilla WebSockets**.
 

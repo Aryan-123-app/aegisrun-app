@@ -6,11 +6,11 @@ import {
   Loader2,
   Lock,
   Mail,
-  Shield,
   User as UserIcon,
   X,
 } from 'lucide-react';
 import { API_BASE, loginUser, registerUser, requestPasswordReset, resetPassword } from '../api';
+import { BrandLogo } from './BrandLogo';
 import { AuthProviders, User } from '../types';
 
 interface AuthModalProps {
@@ -81,9 +81,9 @@ export function AuthModal({ open, providers, onSuccess, onClose }: AuthModalProp
 
   const title =
     mode === 'login'
-      ? 'Sign in to AegisRun'
+      ? 'Sign in to QODEX'
       : mode === 'register'
-        ? 'Create your account'
+        ? 'Create your QODEX account'
         : 'Reset your password';
 
   return (
@@ -92,15 +92,13 @@ export function AuthModal({ open, providers, onSuccess, onClose }: AuthModalProp
       <div className="relative w-full max-w-sm rounded-2xl border border-obsidian-700 bg-obsidian-875 shadow-2xl overflow-hidden animate-fade-up">
         <div className="px-5 pt-5 pb-4 flex items-start justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-ivory/10 border border-ivory/25 flex items-center justify-center">
-              <Shield className="w-4 h-4 text-acid" />
-            </div>
+            <BrandLogo size="md" />
             <div>
               <h2 className="text-sm font-semibold text-ivory">{title}</h2>
               <p className="text-[11px] text-sage-light">
                 {mode === 'forgot' || mode === 'reset'
                   ? 'We will email you a 6-digit verification code'
-                  : 'Sync solved badges, drafts & submissions'}
+                  : 'Where Logic earns its worth.'}
               </p>
             </div>
           </div>

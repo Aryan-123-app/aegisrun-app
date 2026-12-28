@@ -226,7 +226,7 @@ export function ProblemPane({
 
         {!loading && error && (
           <div className="p-4 rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-200 text-xs space-y-1.5">
-            <div className="font-semibold text-sm">Unable to reach AegisRun API</div>
+            <div className="font-semibold text-sm">Unable to reach QODEX API</div>
             <div className="text-rose-300/90 font-mono">{error}</div>
             <div className="text-sage-light pt-1">
               Start Redis (<code className="text-ivory-muted">docker compose up -d</code>) and{' '}

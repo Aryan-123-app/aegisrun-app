@@ -23,7 +23,8 @@ const (
 	defaultAppURL    = "https://aegisrun.vercel.app"
 	defaultBrevoURL  = "https://api.brevo.com/v3/smtp/email"
 	defaultResendURL = "https://api.resend.com/emails"
-	defaultSender    = "AegisRun"
+	defaultSender    = "QODEX"
+	defaultTagline   = "Where Logic earns its worth."
 )
 
 var mailerHTTPClient = &http.Client{Timeout: 12 * time.Second}
@@ -119,7 +120,7 @@ func (m *Mailer) SendWelcome(toEmail, username, appURL string) error {
 	if !m.Enabled() {
 		return nil
 	}
-	subject := "Welcome to AegisRun"
+	subject := "Welcome to QODEX"
 	textBody, htmlBody := buildWelcomeEmail(username, appURL)
 	return m.sendMultipart(toEmail, "", subject, textBody, htmlBody)
 }
@@ -129,7 +130,7 @@ func (m *Mailer) SendPasswordReset(toEmail, code string) error {
 	if !m.Enabled() {
 		return nil
 	}
-	subject := "Your AegisRun verification code"
+	subject := "Your QODEX verification code"
 	textBody, htmlBody := buildPasswordResetEmail(code)
 	return m.sendMultipart(toEmail, "", subject, textBody, htmlBody)
 }
@@ -143,7 +144,7 @@ func (m *Mailer) SendContactMessage(senderName, senderEmail, subject, message st
 	if cleanSubj == "" {
 		cleanSubj = "Support request"
 	}
-	mailSubject := "[AegisRun] " + cleanSubj
+	mailSubject := "[QODEX] " + cleanSubj
 	textBody, htmlBody := buildContactEmail(senderName, senderEmail, cleanSubj, message, time.Now().UTC())
 	return m.sendMultipart(m.cfg.SupportTo, stripCRLF(senderEmail), mailSubject, textBody, htmlBody)
 }
@@ -181,21 +182,22 @@ func buildWelcomeEmail(username, appURL string) (string, string) {
 
 	textBody := fmt.Sprintf(
 		"Hi %s,\n\n"+
-			"Welcome to AegisRun. Your account is set up and ready to use.\n\n"+
+			"Welcome to QODEX. Your account is set up and ready to use.\n\n"+
 			"Open your workspace:\n%s\n\n"+
 			"What is included:\n"+
 			"- Languages: Python, C++, Java, and Go\n"+
 			"- Sync: Solved progress, bookmarks, and saved drafts across devices\n"+
 			"- Execution: Isolated test-case runs with compilation and runtime output\n\n"+
-			"You received this email because an AegisRun account was created with this address.\n"+
+			"You received this email because a QODEX account was created with this address.\n"+
 			"If this wasn't you, you can safely ignore this message.\n\n"+
-			"— The AegisRun Team\n",
+			"— The QODEX Team\n"+
+			defaultTagline+"\n",
 		name, link,
 	)
 
 	content := fmt.Sprintf(`
 		<h1 style="margin:0 0 16px;font-size:22px;line-height:1.3;font-weight:600;letter-spacing:-0.02em;color:#111827;">
-			Welcome to AegisRun
+			Welcome to QODEX
 		</h1>
 		<p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#374151;">
 			Hi %s,
@@ -232,9 +234,9 @@ func buildWelcomeEmail(username, appURL string) (string, string) {
 		</p>
 	`, safeName, safeLink, safeLink, safeLink)
 
-	footer := "You received this email because an account was registered on AegisRun with this email address. If you didn't sign up, you can safely ignore this message."
+	footer := "You received this email because an account was registered on QODEX with this email address. If you didn't sign up, you can safely ignore this message."
 	htmlBody := wrapEmailLayout(
-		"Your AegisRun account is ready. Open your workspace to start coding.",
+		"Your QODEX account is ready. Open your workspace to start coding.",
 		content,
 		footer,
 		link,
@@ -247,12 +249,12 @@ func buildPasswordResetEmail(code string) (string, string) {
 	safeCode := html.EscapeString(cleanCode)
 
 	textBody := fmt.Sprintf(
-		"Reset your AegisRun password\n\n"+
+		"Reset your QODEX password\n\n"+
 			"Use the verification code below to reset your password:\n\n"+
 			"    %s\n\n"+
 			"This code expires in 15 minutes and can only be used once.\n\n"+
 			"If you did not request a password reset, you can safely ignore this email. Your password will remain unchanged.\n\n"+
-			"— AegisRun Security\n",
+			"— QODEX Security\n",
 		cleanCode,
 	)
 
@@ -261,7 +263,7 @@ func buildPasswordResetEmail(code string) (string, string) {
 			Reset your password
 		</h1>
 		<p style="margin:0 0 22px;font-size:15px;line-height:1.6;color:#374151;">
-			We received a request to reset the password for your AegisRun account. Enter the verification code below to choose a new password.
+			We received a request to reset the password for your QODEX account. Enter the verification code below to choose a new password.
 		</p>
 		<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%%" style="margin:0 0 20px;">
 			<tr>
@@ -290,7 +292,7 @@ func buildPasswordResetEmail(code string) (string, string) {
 		</table>
 	`, safeCode)
 
-	footer := "This is an automated security message from AegisRun. Please do not share this verification code with anyone."
+	footer := "This is an automated security message from QODEX. Please do not share this verification code with anyone."
 	htmlBody := wrapEmailLayout(
 		fmt.Sprintf("Your verification code is %s. It expires in 15 minutes.", cleanCode),
 		content,
@@ -311,7 +313,7 @@ func buildContactEmail(senderName, senderEmail, subject, message string, receive
 	timestamp := receivedAt.UTC().Format("Jan 2, 2006 · 15:04 UTC")
 
 	textBody := fmt.Sprintf(
-		"New support request from AegisRun\n\n"+
+		"New support request from QODEX\n\n"+
 			"From:     %s <%s>\n"+
 			"Subject:  %s\n"+
 			"Received: %s\n\n"+
@@ -355,7 +357,7 @@ func buildContactEmail(senderName, senderEmail, subject, message string, receive
 		</table>
 	`, safeSubj, safeName, safeEmail, safeEmail, html.EscapeString(timestamp), safeMsg)
 
-	footer := fmt.Sprintf("Submitted via the AegisRun contact form. Reply directly to this email to respond to %s.", safeName)
+	footer := fmt.Sprintf("Submitted via the QODEX contact form. Reply directly to this email to respond to %s.", safeName)
 	htmlBody := wrapEmailLayout(
 		fmt.Sprintf("%s: %s", cleanName, cleanSubj),
 		content,
@@ -556,11 +558,11 @@ func messageIDDomain(from string) string {
 			return domain
 		}
 	}
-	return "aegisrun.app"
+	return "qodex.app"
 }
 
 func buildMIMEMessage(from, to, replyTo, subject, textBody, htmlBody string) []byte {
-	boundary := "aegisrun_" + randomHex(12)
+	boundary := "qodex_" + randomHex(12)
 	msgID := "<" + randomHex(12) + "@" + messageIDDomain(from) + ">"
 
 	var b strings.Builder
@@ -618,7 +620,7 @@ func formatFromHeader(from string) string {
 	if strings.Contains(clean, "<") {
 		return clean
 	}
-	return fmt.Sprintf("AegisRun <%s>", clean)
+	return fmt.Sprintf("QODEX <%s>", clean)
 }
 
 // stripCRLF neutralizes SMTP header injection attempts.
@@ -630,7 +632,12 @@ func stripCRLF(s string) string {
 
 func wrapEmailLayout(preheader, content, footerNote, siteURL string) string {
 	safePreheader := html.EscapeString(stripCRLF(preheader))
-	safeSite := html.EscapeString(sanitizeHTTPURL(siteURL))
+	cleanSite := sanitizeHTTPURL(siteURL)
+	safeSite := html.EscapeString(cleanSite)
+	displayHost := "qodex"
+	if parsed, err := url.Parse(cleanSite); err == nil && parsed.Host != "" {
+		displayHost = html.EscapeString(parsed.Host)
+	}
 	year := time.Now().UTC().Year()
 
 	return fmt.Sprintf(`<!DOCTYPE html>
@@ -640,9 +647,9 @@ func wrapEmailLayout(preheader, content, footerNote, siteURL string) string {
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="color-scheme" content="light" />
   <meta name="supported-color-schemes" content="light" />
-  <title>AegisRun</title>
+  <title>QODEX</title>
 </head>
-<body style="margin:0;padding:0;background-color:#f6f7f9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;-webkit-font-smoothing:antialiased;color:#111827;">
+<body style="margin:0;padding:0;background-color:#f6f7f9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;-webkit-font-smoothing:antialiased;color:#101615;">
   <!-- Hidden inbox preview text -->
   <div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">%s&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;</div>
 
@@ -654,11 +661,14 @@ func wrapEmailLayout(preheader, content, footerNote, siteURL string) string {
           <!-- Brand Wordmark Header -->
           <tr>
             <td style="padding:0 4px 20px;">
-              <a href="%s" target="_blank" style="text-decoration:none;color:#111827;">
+              <a href="%s" target="_blank" style="text-decoration:none;color:#101615;">
                 <table role="presentation" cellpadding="0" cellspacing="0" border="0">
                   <tr>
-                    <td width="24" height="24" align="center" valign="middle" bgcolor="#111827" style="width:24px;height:24px;border-radius:5px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;font-weight:700;line-height:24px;color:#ffffff;">A</td>
-                    <td style="padding-left:9px;font-size:15px;font-weight:600;letter-spacing:-0.02em;color:#111827;">AegisRun</td>
+                    <td width="28" height="28" align="center" valign="middle" bgcolor="#101615" style="width:28px;height:28px;border-radius:6px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;font-weight:700;line-height:28px;color:#E9E8E1;">Q</td>
+                    <td style="padding-left:10px;">
+                      <div style="font-size:15px;font-weight:700;letter-spacing:0.06em;line-height:1.1;color:#101615;">QODEX</div>
+                      <div style="font-size:11px;line-height:1.2;color:#65766B;margin-top:2px;">%s</div>
+                    </td>
                   </tr>
                 </table>
               </a>
@@ -677,7 +687,7 @@ func wrapEmailLayout(preheader, content, footerNote, siteURL string) string {
             <td style="padding:20px 4px 0;font-size:12px;line-height:1.6;color:#6b7280;">
               <p style="margin:0 0 8px;">%s</p>
               <p style="margin:0;color:#9ca3af;">
-                &copy; %d AegisRun &nbsp;&middot;&nbsp; <a href="%s" target="_blank" style="color:#6b7280;text-decoration:none;">aegisrun.vercel.app</a>
+                &copy; %d QODEX &nbsp;&middot;&nbsp; %s &nbsp;&middot;&nbsp; <a href="%s" target="_blank" style="color:#65766B;text-decoration:none;">%s</a>
               </p>
             </td>
           </tr>
@@ -687,7 +697,7 @@ func wrapEmailLayout(preheader, content, footerNote, siteURL string) string {
     </tr>
   </table>
 </body>
-</html>`, safePreheader, safeSite, content, footerNote, year, safeSite)
+</html>`, safePreheader, safeSite, html.EscapeString(defaultTagline), content, footerNote, year, html.EscapeString(defaultTagline), safeSite, displayHost)
 }
 
 

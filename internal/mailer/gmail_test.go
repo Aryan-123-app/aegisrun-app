@@ -47,7 +47,7 @@ func TestBuildMIMEMessageSanitizesHeadersAndMultipart(t *testing.T) {
 	if strings.Contains(raw, "\r\nBcc:") || strings.Contains(raw, "\r\nInjected:") || strings.Contains(raw, "\r\nX-Evil:") {
 		t.Errorf("SMTP header injection leaked into MIME message:\n%s", raw)
 	}
-	if !strings.Contains(raw, "From: AegisRun <bot@gmail.com>\r\n") {
+	if !strings.Contains(raw, "From: QODEX <bot@gmail.com>\r\n") {
 		t.Errorf("unexpected From header in:\n%s", raw)
 	}
 	if !strings.Contains(raw, "Content-Type: multipart/alternative; boundary=") {
@@ -115,7 +115,7 @@ func TestBrevoHTTPTransport(t *testing.T) {
 	if gotKey != "xkeysib-test" {
 		t.Errorf("expected api-key header, got %q", gotKey)
 	}
-	if gotPayload["subject"] != "Welcome to AegisRun" {
+	if gotPayload["subject"] != "Welcome to QODEX" {
 		t.Errorf("unexpected subject: %v", gotPayload["subject"])
 	}
 }
@@ -145,7 +145,7 @@ func TestResendHTTPTransport(t *testing.T) {
 	if gotAuth != "Bearer re_test" {
 		t.Errorf("expected Bearer auth header, got %q", gotAuth)
 	}
-	if gotPayload["from"] != "AegisRun <sender@example.com>" {
+	if gotPayload["from"] != "QODEX <sender@example.com>" {
 		t.Errorf("unexpected from: %v", gotPayload["from"])
 	}
 }

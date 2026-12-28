@@ -15,12 +15,12 @@ import {
   Play,
   RotateCcw,
   Settings,
-  Shield,
   Shuffle,
   Snowflake,
   Timer,
   Trophy,
 } from 'lucide-react';
+import { BrandLogo } from './BrandLogo';
 import { Problem, SubmissionMode, User } from '../types';
 
 interface HeaderProps {
@@ -118,13 +118,11 @@ export function Header({
           type="button"
           onClick={onOpenProblemDrawer}
           className="flex items-center gap-2 pr-2.5 pl-1 py-1 rounded-lg hover:bg-obsidian-800/80 transition"
-          title="Open Problem List"
+          title="QODEX — Where Logic earns its worth."
         >
-          <div className="w-7 h-7 rounded-lg bg-ivory/10 border border-ivory/25 flex items-center justify-center shadow-sm">
-            <Shield className="w-3.5 h-3.5 text-ivory" />
-          </div>
-          <span className="hidden sm:inline text-[13.5px] font-semibold tracking-tight text-ivory">
-            Aegis<span className="text-acid">Run</span>
+          <BrandLogo size="sm" />
+          <span className="hidden sm:inline text-[14px] font-bold tracking-[0.06em] text-ivory">
+            QODEX
           </span>
         </button>
 
