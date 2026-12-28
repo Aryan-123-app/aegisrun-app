@@ -7,7 +7,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
+	"math/big"
 	"net/http"
+	"net/mail"
 	"net/url"
 	"strings"
 	"sync"
@@ -17,10 +20,26 @@ import (
 
 	"aegisrun/internal/auth"
 	"aegisrun/internal/db"
+	"aegisrun/internal/mailer"
 	"aegisrun/internal/models"
 )
 
 const ctxUserIDKey = "auth_user_id"
+
+var oauthHTTPClient = &http.Client{Timeout: 10 * time.Second}
+
+func isValidEmail(raw string) bool {
+	s := strings.TrimSpace(raw)
+	if len(s) < 5 || strings.ContainsAny(s, " \t\r\n") {
+		return false
+	}
+	addr, err := mail.ParseAddress(s)
+	if err != nil || addr.Address != s {
+		return false
+	}
+	at := strings.LastIndex(addr.Address, "@")
+	return at > 0 && strings.Contains(addr.Address[at+1:], ".")
+}
 
 // UserStore defines PostgreSQL operations needed by auth and cross-device sync endpoints.
 type UserStore interface {
@@ -34,6 +53,9 @@ type UserStore interface {
 	SetUserDraft(ctx context.Context, userID, problemID, language, code string) error
 	ListUserSubmissions(ctx context.Context, userID, problemID string, limit int) ([]models.SubmissionRecord, error)
 	ClearUserSubmissions(ctx context.Context, userID, problemID string) error
+	SaveResetCode(ctx context.Context, email, codeHash string, expiresAt time.Time) error
+	GetLatestResetCode(ctx context.Context, email string) (int, string, time.Time, error)
+	ConsumeResetAndUpdatePassword(ctx context.Context, tokenID int, email, newPasswordHash string) error
 }
 
 // GitHubOAuthConfig holds optional GitHub OAuth app credentials.
@@ -60,15 +82,21 @@ func (g GoogleOAuthConfig) Enabled() bool {
 	return g.ClientID != "" && g.ClientSecret != ""
 }
 
-// AuthHandler serves authentication and user-sync endpoints.
+// AuthHandler serves authentication, email, and user-sync endpoints.
 type AuthHandler struct {
 	store      UserStore
 	jwtManager *auth.Manager
 	github     GitHubOAuthConfig
 	google     GoogleOAuthConfig
+	mailer     *mailer.Mailer
 
 	stateMu sync.Mutex
 	states  map[string]time.Time
+}
+
+// SetMailer attaches an optional Gmail SMTP mailer to AuthHandler.
+func (a *AuthHandler) SetMailer(m *mailer.Mailer) {
+	a.mailer = m
 }
 
 // NewAuthHandler creates an AuthHandler (store may be nil when DATABASE_URL is unset).
@@ -115,7 +143,7 @@ func (a *AuthHandler) OptionalAuth() gin.HandlerFunc {
 // RequireAuth rejects requests without a valid Bearer JWT.
 func (a *AuthHandler) RequireAuth() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		if a.store == nil {
+		if a.store == nil || a.jwtManager == nil {
 			c.AbortWithStatusJSON(http.StatusServiceUnavailable, gin.H{"error": "database not configured"})
 			return
 		}
@@ -140,6 +168,7 @@ func (a *AuthHandler) Providers(c *gin.Context) {
 		"database": a.store != nil,
 		"github":   a.store != nil && a.github.Enabled(),
 		"google":   a.store != nil && a.google.Enabled(),
+		"email":    a.mailer != nil && a.mailer.Enabled(),
 	})
 }
 
@@ -162,7 +191,7 @@ func (a *AuthHandler) Register(c *gin.Context) {
 	}
 	email := strings.ToLower(strings.TrimSpace(req.Email))
 	username := strings.TrimSpace(req.Username)
-	if !strings.Contains(email, "@") || len(email) < 5 {
+	if !isValidEmail(email) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "please provide a valid email address"})
 		return
 	}
@@ -193,6 +222,12 @@ func (a *AuthHandler) Register(c *gin.Context) {
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to sign token"})
 		return
+	}
+	if a.mailer != nil && a.mailer.Enabled() {
+		appURL := a.frontendURL()
+		mailer.SendAsync("welcome", func() error {
+			return a.mailer.SendWelcome(user.Email, user.Username, appURL)
+		})
 	}
 	c.JSON(http.StatusCreated, gin.H{"token": token, "user": user})
 }
@@ -247,19 +282,11 @@ func (a *AuthHandler) GitHubStart(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "GitHub OAuth is not configured"})
 		return
 	}
-	raw := make([]byte, 16)
-	_, _ = rand.Read(raw)
-	state := hex.EncodeToString(raw)
-
-	a.stateMu.Lock()
-	now := time.Now()
-	for k, exp := range a.states {
-		if now.After(exp) {
-			delete(a.states, k)
-		}
+	state, err := a.issueState()
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to initialize oauth state"})
+		return
 	}
-	a.states[state] = now.Add(10 * time.Minute)
-	a.stateMu.Unlock()
 
 	params := url.Values{
 		"client_id": {a.github.ClientID},
@@ -278,13 +305,12 @@ func (a *AuthHandler) GitHubCallback(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "GitHub OAuth is not configured"})
 		return
 	}
-	state := c.Query("state")
+	if oauthErr := strings.TrimSpace(c.Query("error")); oauthErr != "" {
+		a.redirectWithError(c, "github sign-in cancelled")
+		return
+	}
 	code := c.Query("code")
-	a.stateMu.Lock()
-	exp, valid := a.states[state]
-	delete(a.states, state)
-	a.stateMu.Unlock()
-	if !valid || time.Now().After(exp) || code == "" {
+	if !a.consumeState(c.Query("state")) || code == "" {
 		a.redirectWithError(c, "invalid oauth state")
 		return
 	}
@@ -295,7 +321,7 @@ func (a *AuthHandler) GitHubCallback(c *gin.Context) {
 		return
 	}
 	ghUser, err := fetchGitHubProfile(c.Request.Context(), accessToken)
-	if err != nil {
+	if err != nil || ghUser.ID == 0 || strings.TrimSpace(ghUser.Login) == "" {
 		a.redirectWithError(c, "failed to load github profile")
 		return
 	}
@@ -310,18 +336,24 @@ func (a *AuthHandler) GitHubCallback(c *gin.Context) {
 		return
 	}
 
-	target := strings.TrimRight(a.github.FrontendURL, "/")
+	target := a.frontendURL()
 	if target == "" {
 		target = "/"
+	} else {
+		target += "/"
 	}
-	c.Redirect(http.StatusFound, target+"/?token="+url.QueryEscape(token))
+	c.Redirect(http.StatusFound, target+"?token="+url.QueryEscape(token))
+}
+
+func (a *AuthHandler) frontendURL() string {
+	if u := strings.TrimRight(strings.TrimSpace(a.github.FrontendURL), "/"); u != "" {
+		return u
+	}
+	return strings.TrimRight(strings.TrimSpace(a.google.FrontendURL), "/")
 }
 
 func (a *AuthHandler) redirectWithError(c *gin.Context, msg string) {
-	target := strings.TrimRight(a.github.FrontendURL, "/")
-	if target == "" {
-		target = strings.TrimRight(a.google.FrontendURL, "/")
-	}
+	target := a.frontendURL()
 	if target == "" {
 		c.JSON(http.StatusBadRequest, gin.H{"error": msg})
 		return
@@ -329,9 +361,11 @@ func (a *AuthHandler) redirectWithError(c *gin.Context, msg string) {
 	c.Redirect(http.StatusFound, target+"/?auth_error="+url.QueryEscape(msg))
 }
 
-func (a *AuthHandler) issueState() string {
+func (a *AuthHandler) issueState() (string, error) {
 	raw := make([]byte, 16)
-	_, _ = rand.Read(raw)
+	if _, err := rand.Read(raw); err != nil {
+		return "", err
+	}
 	state := hex.EncodeToString(raw)
 
 	a.stateMu.Lock()
@@ -343,7 +377,7 @@ func (a *AuthHandler) issueState() string {
 	}
 	a.states[state] = now.Add(10 * time.Minute)
 	a.stateMu.Unlock()
-	return state
+	return state, nil
 }
 
 func (a *AuthHandler) consumeState(state string) bool {
@@ -363,7 +397,11 @@ func (a *AuthHandler) GoogleStart(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Google OAuth is not configured"})
 		return
 	}
-	state := a.issueState()
+	state, err := a.issueState()
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to initialize oauth state"})
+		return
+	}
 	params := url.Values{
 		"client_id":     {a.google.ClientID},
 		"redirect_uri":  {a.google.CallbackURL},
@@ -379,6 +417,10 @@ func (a *AuthHandler) GoogleStart(c *gin.Context) {
 func (a *AuthHandler) GoogleCallback(c *gin.Context) {
 	if a.store == nil || !a.google.Enabled() {
 		c.JSON(http.StatusNotFound, gin.H{"error": "Google OAuth is not configured"})
+		return
+	}
+	if oauthErr := strings.TrimSpace(c.Query("error")); oauthErr != "" {
+		a.redirectWithError(c, "google sign-in cancelled")
 		return
 	}
 	code := c.Query("code")
@@ -408,14 +450,16 @@ func (a *AuthHandler) GoogleCallback(c *gin.Context) {
 		return
 	}
 
-	target := strings.TrimRight(a.google.FrontendURL, "/")
+	target := strings.TrimRight(strings.TrimSpace(a.google.FrontendURL), "/")
 	if target == "" {
-		target = strings.TrimRight(a.github.FrontendURL, "/")
+		target = a.frontendURL()
 	}
 	if target == "" {
 		target = "/"
+	} else {
+		target += "/"
 	}
-	c.Redirect(http.StatusFound, target+"/?token="+url.QueryEscape(token))
+	c.Redirect(http.StatusFound, target+"?token="+url.QueryEscape(token))
 }
 
 func (a *AuthHandler) exchangeGoogleCode(ctx context.Context, code string) (string, error) {
@@ -432,12 +476,14 @@ func (a *AuthHandler) exchangeGoogleCode(ctx context.Context, code string) (stri
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 
-	client := &http.Client{Timeout: 10 * time.Second}
-	resp, err := client.Do(req)
+	resp, err := oauthHTTPClient.Do(req)
 	if err != nil {
 		return "", err
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return "", fmt.Errorf("google token endpoint returned HTTP %d", resp.StatusCode)
+	}
 	var body struct {
 		AccessToken string `json:"access_token"`
 		Error       string `json:"error"`
@@ -459,17 +505,19 @@ type googleUserResp struct {
 }
 
 func fetchGoogleProfile(ctx context.Context, accessToken string) (googleUserResp, error) {
-	client := &http.Client{Timeout: 10 * time.Second}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://www.googleapis.com/oauth2/v3/userinfo", nil)
 	if err != nil {
 		return googleUserResp{}, err
 	}
 	req.Header.Set("Authorization", "Bearer "+accessToken)
-	resp, err := client.Do(req)
+	resp, err := oauthHTTPClient.Do(req)
 	if err != nil {
 		return googleUserResp{}, err
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return googleUserResp{}, fmt.Errorf("google userinfo returned HTTP %d", resp.StatusCode)
+	}
 	var u googleUserResp
 	if err := json.NewDecoder(resp.Body).Decode(&u); err != nil {
 		return googleUserResp{}, err
@@ -493,12 +541,14 @@ func (a *AuthHandler) exchangeGitHubCode(ctx context.Context, code string) (stri
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Accept", "application/json")
 
-	client := &http.Client{Timeout: 10 * time.Second}
-	resp, err := client.Do(req)
+	resp, err := oauthHTTPClient.Do(req)
 	if err != nil {
 		return "", err
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return "", fmt.Errorf("github token endpoint returned HTTP %d", resp.StatusCode)
+	}
 	var body struct {
 		AccessToken string `json:"access_token"`
 		Error       string `json:"error"`
@@ -520,7 +570,6 @@ type githubUserResp struct {
 }
 
 func fetchGitHubProfile(ctx context.Context, accessToken string) (githubUserResp, error) {
-	client := &http.Client{Timeout: 10 * time.Second}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://api.github.com/user", nil)
 	if err != nil {
 		return githubUserResp{}, err
@@ -529,11 +578,14 @@ func fetchGitHubProfile(ctx context.Context, accessToken string) (githubUserResp
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("User-Agent", "AegisRun/1.0")
 
-	resp, err := client.Do(req)
+	resp, err := oauthHTTPClient.Do(req)
 	if err != nil {
 		return githubUserResp{}, err
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return githubUserResp{}, fmt.Errorf("github user API returned HTTP %d", resp.StatusCode)
+	}
 	var u githubUserResp
 	if err := json.NewDecoder(resp.Body).Decode(&u); err != nil {
 		return githubUserResp{}, err
@@ -543,18 +595,20 @@ func fetchGitHubProfile(ctx context.Context, accessToken string) (githubUserResp
 			emailReq.Header.Set("Authorization", "Bearer "+accessToken)
 			emailReq.Header.Set("Accept", "application/vnd.github+json")
 			emailReq.Header.Set("User-Agent", "AegisRun/1.0")
-			if eresp, err := client.Do(emailReq); err == nil {
+			if eresp, err := oauthHTTPClient.Do(emailReq); err == nil {
 				defer eresp.Body.Close()
-				var emails []struct {
-					Email    string `json:"email"`
-					Primary  bool   `json:"primary"`
-					Verified bool   `json:"verified"`
-				}
-				if json.NewDecoder(eresp.Body).Decode(&emails) == nil {
-					for _, e := range emails {
-						if e.Primary && e.Verified {
-							u.Email = e.Email
-							break
+				if eresp.StatusCode >= 200 && eresp.StatusCode < 300 {
+					var emails []struct {
+						Email    string `json:"email"`
+						Primary  bool   `json:"primary"`
+						Verified bool   `json:"verified"`
+					}
+					if json.NewDecoder(eresp.Body).Decode(&emails) == nil {
+						for _, e := range emails {
+							if e.Primary && e.Verified {
+								u.Email = e.Email
+								break
+							}
 						}
 					}
 				}
@@ -586,6 +640,10 @@ func (a *AuthHandler) SetStar(c *gin.Context) {
 		return
 	}
 	problemID := strings.TrimSpace(c.Param("problem_id"))
+	if problemID == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "problem_id is required"})
+		return
+	}
 	if err := a.store.SetUserStar(c.Request.Context(), c.GetString(ctxUserIDKey), problemID, body.Starred); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update bookmark"})
 		return
@@ -608,6 +666,10 @@ func (a *AuthHandler) SetDraft(c *gin.Context) {
 		return
 	}
 	problemID := strings.TrimSpace(c.Param("problem_id"))
+	if problemID == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "problem_id is required"})
+		return
+	}
 	if err := a.store.SetUserDraft(c.Request.Context(), c.GetString(ctxUserIDKey), problemID, body.Language, body.Code); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to save draft"})
 		return
@@ -634,5 +696,129 @@ func (a *AuthHandler) ClearSubmissions(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"cleared": true})
+}
+
+// --- Password Reset & Contact Email Handlers ---
+
+func generateSixDigitCode() (string, error) {
+	n, err := rand.Int(rand.Reader, big.NewInt(1000000))
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("%06d", n.Int64()), nil
+}
+
+// ForgotPassword handles POST /api/auth/forgot-password.
+// Always returns 200 OK to prevent email enumeration attacks.
+func (a *AuthHandler) ForgotPassword(c *gin.Context) {
+	if a.store == nil || a.mailer == nil || !a.mailer.Enabled() {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "email reset is not configured"})
+		return
+	}
+	var body struct {
+		Email string `json:"email" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "email is required"})
+		return
+	}
+	email := strings.ToLower(strings.TrimSpace(body.Email))
+	if _, _, err := a.store.GetUserByEmailWithHash(c.Request.Context(), email); err == nil {
+		code, err := generateSixDigitCode()
+		if err != nil {
+			log.Printf("[auth] forgot-password code gen failed: %v", err)
+		} else if hash, err := auth.HashPassword(code); err != nil {
+			log.Printf("[auth] forgot-password hash failed: %v", err)
+		} else if err := a.store.SaveResetCode(c.Request.Context(), email, hash, time.Now().UTC().Add(15*time.Minute)); err != nil {
+			log.Printf("[auth] forgot-password save failed: %v", err)
+		} else {
+			mailer.SendAsync("password_reset", func() error {
+				return a.mailer.SendPasswordReset(email, code)
+			})
+		}
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "If an account exists for that email, a 6-digit reset code has been sent."})
+}
+
+// ResetPassword handles POST /api/auth/reset-password.
+func (a *AuthHandler) ResetPassword(c *gin.Context) {
+	if a.store == nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "database not configured"})
+		return
+	}
+	var body struct {
+		Email       string `json:"email" binding:"required"`
+		Code        string `json:"code" binding:"required"`
+		NewPassword string `json:"new_password" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "email, code, and new_password are required"})
+		return
+	}
+	code := strings.TrimSpace(body.Code)
+	if len(code) != 6 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "reset code must be 6 digits"})
+		return
+	}
+	if len(body.NewPassword) < 6 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "new password must be at least 6 characters"})
+		return
+	}
+	email := strings.ToLower(strings.TrimSpace(body.Email))
+	tokenID, codeHash, expiresAt, err := a.store.GetLatestResetCode(c.Request.Context(), email)
+	if err != nil || time.Now().UTC().After(expiresAt) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid or expired reset code"})
+		return
+	}
+	if auth.CheckPassword(codeHash, code) != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid reset code"})
+		return
+	}
+	newHash, err := auth.HashPassword(body.NewPassword)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to secure password"})
+		return
+	}
+	if err := a.store.ConsumeResetAndUpdatePassword(c.Request.Context(), tokenID, email, newHash); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to reset password"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "Password updated successfully. You can now sign in."})
+}
+
+// Contact handles POST /api/contact and forwards user feedback to SUPPORT_TO_EMAIL via Gmail SMTP.
+func (a *AuthHandler) Contact(c *gin.Context) {
+	if a.mailer == nil || !a.mailer.Enabled() {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "email service is not configured"})
+		return
+	}
+	var body struct {
+		Name    string `json:"name" binding:"required"`
+		Email   string `json:"email" binding:"required"`
+		Subject string `json:"subject"`
+		Message string `json:"message" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&body); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "name, email, and message are required"})
+		return
+	}
+	name := strings.TrimSpace(body.Name)
+	email := strings.TrimSpace(body.Email)
+	subject := strings.TrimSpace(body.Subject)
+	message := strings.TrimSpace(body.Message)
+	if name == "" || !isValidEmail(email) || len(message) < 5 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "please provide a valid name, email, and message"})
+		return
+	}
+	if len(message) > 5000 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "message is too long (max 5000 characters)"})
+		return
+	}
+	if err := a.mailer.SendContactMessage(name, email, subject, message); err != nil {
+		log.Printf("[auth] contact email delivery failed: %v", err)
+		c.JSON(http.StatusBadGateway, gin.H{"error": "failed to deliver email"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"sent": true, "message": "Message sent! We'll get back to you soon."})
 }
 

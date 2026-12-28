@@ -3,6 +3,7 @@ import {
   BookOpen,
   CloudUpload,
   Code2,
+  Mail,
   Maximize,
   Play,
   RotateCcw,
@@ -16,7 +17,7 @@ interface CommandItem {
   group: string;
   label: string;
   hint?: string;
-  icon: 'run' | 'submit' | 'reset' | 'settings' | 'problem' | 'lang' | 'fullscreen';
+  icon: 'run' | 'submit' | 'reset' | 'settings' | 'problem' | 'lang' | 'fullscreen' | 'contact';
   action: () => void;
 }
 
@@ -30,6 +31,7 @@ interface CommandPaletteProps {
   onSubmit: () => void;
   onReset: () => void;
   onOpenSettings: () => void;
+  onOpenContact: () => void;
   onToggleFullscreen: () => void;
 }
 
@@ -43,6 +45,7 @@ export function CommandPalette({
   onSubmit,
   onReset,
   onOpenSettings,
+  onOpenContact,
   onToggleFullscreen,
 }: CommandPaletteProps) {
   const [query, setQuery] = useState('');
@@ -55,6 +58,7 @@ export function CommandPalette({
       { id: 'act-fullscreen', group: 'Actions', label: 'Toggle Fullscreen View', hint: 'Ctrl+Shift+F', icon: 'fullscreen', action: onToggleFullscreen },
       { id: 'act-reset', group: 'Actions', label: 'Reset Code to Starter Template', icon: 'reset', action: onReset },
       { id: 'act-settings', group: 'Actions', label: 'Open Editor Settings', icon: 'settings', action: onOpenSettings },
+      { id: 'act-contact', group: 'Actions', label: 'Send Feedback / Contact', icon: 'contact', action: onOpenContact },
     ];
     const langItems: CommandItem[] = LANGUAGES.map((l) => ({
       id: `lang-${l.id}`,
@@ -72,7 +76,7 @@ export function CommandPalette({
       action: () => onSelectProblem(p.id),
     }));
     return [...base, ...langItems, ...problemItems];
-  }, [problems, onRun, onSubmit, onToggleFullscreen, onReset, onOpenSettings, onSelectLanguage, onSelectProblem]);
+  }, [problems, onRun, onSubmit, onToggleFullscreen, onReset, onOpenSettings, onOpenContact, onSelectLanguage, onSelectProblem]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -129,6 +133,8 @@ export function CommandPalette({
         return <RotateCcw className="w-3.5 h-3.5 text-slate-400" />;
       case 'settings':
         return <Settings className="w-3.5 h-3.5 text-slate-400" />;
+      case 'contact':
+        return <Mail className="w-3.5 h-3.5 text-indigo-400" />;
       case 'lang':
         return <Code2 className="w-3.5 h-3.5 text-sky-400" />;
       case 'problem':

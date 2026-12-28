@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"os"
@@ -14,6 +15,7 @@ import (
 	"aegisrun/internal/auth"
 	"aegisrun/internal/config"
 	"aegisrun/internal/db"
+	"aegisrun/internal/mailer"
 	"aegisrun/internal/problems"
 	"aegisrun/internal/queue"
 	"aegisrun/internal/sandbox"
@@ -27,6 +29,12 @@ type closableQueue interface {
 }
 
 func main() {
+	if err := run(); err != nil {
+		log.Fatalf("[api] %v", err)
+	}
+}
+
+func run() error {
 	cfg := config.Load()
 
 	var q closableQueue
@@ -45,17 +53,22 @@ func main() {
 			ResultTTL:           cfg.ResultTTL,
 		})
 		pingCtx, pingCancel := context.WithTimeout(context.Background(), 5*time.Second)
-		if err := redisClient.Ping(pingCtx); err != nil {
-			pingCancel()
-			log.Fatalf("[api] failed to connect to Redis: %v", err)
-		}
+		err := redisClient.Ping(pingCtx)
 		pingCancel()
+		if err != nil {
+			_ = redisClient.Close()
+			return fmt.Errorf("failed to connect to Redis: %w", err)
+		}
 		log.Printf("[api] connected to Redis at %s", cfg.RedisAddr)
 		q = redisClient
 	default:
-		log.Fatalf("[api] unsupported QUEUE_DRIVER=%q (expected: redis, memory)", cfg.QueueDriver)
+		return fmt.Errorf("unsupported QUEUE_DRIVER=%q (expected: redis, memory)", cfg.QueueDriver)
 	}
-	defer q.Close()
+	defer func() {
+		if err := q.Close(); err != nil {
+			log.Printf("[api] queue close error: %v", err)
+		}
+	}()
 
 	// Optional PostgreSQL persistence (Neon / Supabase / local Postgres).
 	// Falls back cleanly to in-memory catalog when DATABASE_URL is empty.
@@ -66,21 +79,21 @@ func main() {
 	var userStore api.UserStore
 
 	if cfg.DatabaseURL != "" {
-		dbCtx, dbCancel := context.WithTimeout(context.Background(), 15*time.Second)
+		dbCtx, dbCancel := context.WithTimeout(context.Background(), 30*time.Second)
 		store, err := db.Connect(dbCtx, cfg.DatabaseURL)
 		if err != nil {
 			dbCancel()
-			log.Fatalf("[api] failed to connect to PostgreSQL: %v", err)
+			return fmt.Errorf("failed to connect to PostgreSQL: %w", err)
 		}
 		if err := store.Migrate(dbCtx); err != nil {
 			dbCancel()
 			store.Close()
-			log.Fatalf("[api] failed to migrate PostgreSQL schema: %v", err)
+			return fmt.Errorf("failed to migrate PostgreSQL schema: %w", err)
 		}
 		if err := store.SeedFromCatalog(dbCtx, seedCatalog); err != nil {
 			dbCancel()
 			store.Close()
-			log.Fatalf("[api] failed to seed problems: %v", err)
+			return fmt.Errorf("failed to seed problems: %w", err)
 		}
 		dbCancel()
 		pgStore = store
@@ -111,12 +124,24 @@ func main() {
 		},
 	)
 
-	workerCtx, workerCancel := context.WithCancel(context.Background())
-	defer workerCancel()
+	gmailMailer := mailer.New(mailer.Config{
+		Host:      cfg.SMTPHost,
+		Port:      cfg.SMTPPort,
+		User:      cfg.SMTPUser,
+		Pass:      cfg.SMTPPass,
+		From:      cfg.SMTPFrom,
+		SupportTo: cfg.SupportToEmail,
+	})
+	authHandler.SetMailer(gmailMailer)
+	if gmailMailer.Enabled() {
+		log.Printf("[api] Gmail SMTP mailer enabled (%s:%s)", cfg.SMTPHost, cfg.SMTPPort)
+	} else {
+		log.Printf("[api] SMTP_USER/SMTP_PASS not set; email features disabled")
+	}
 
 	var closer func() error
+	var exec worker.Executor
 	if cfg.EmbeddedWorker {
-		var exec worker.Executor
 		switch cfg.SandboxDriver {
 		case "judge0":
 			j := sandbox.NewJudge0Runner(sandbox.Judge0Config{
@@ -140,7 +165,7 @@ func main() {
 				CompileTimeout: cfg.CompileTimeout,
 			})
 			if err != nil {
-				log.Fatalf("[api] failed to initialize Vercel Sandbox runner: %v", err)
+				return fmt.Errorf("failed to initialize Vercel Sandbox runner: %w", err)
 			}
 			exec = v
 			closer = v.Close
@@ -153,18 +178,36 @@ func main() {
 		case "docker":
 			r, err := sandbox.NewRunner(cfg.SandboxConfig())
 			if err != nil {
-				log.Fatalf("[api] failed to initialize Docker sandbox runner: %v", err)
+				return fmt.Errorf("failed to initialize Docker sandbox runner: %w", err)
 			}
 			exec = r
 			closer = r.Close
 			log.Printf("[api] embedded worker enabled using Docker sandbox")
 		default:
-			log.Fatalf("[api] unsupported SANDBOX_DRIVER=%q (expected: docker, vercel, judge0, wandbox)", cfg.SandboxDriver)
+			return fmt.Errorf("unsupported SANDBOX_DRIVER=%q (expected: docker, vercel, judge0, wandbox)", cfg.SandboxDriver)
 		}
-		go worker.RunPool(workerCtx, cfg, q, exec, saver)
-	}
-	if closer != nil {
-		defer closer()
+		defer func() {
+			if closer != nil {
+				if err := closer(); err != nil {
+					log.Printf("[api] sandbox runner close error: %v", err)
+				}
+			}
+		}()
+
+		workerCtx, workerCancel := context.WithCancel(context.Background())
+		workerDone := make(chan struct{})
+		go func() {
+			defer close(workerDone)
+			worker.RunPool(workerCtx, cfg, q, exec, saver)
+		}()
+		defer func() {
+			workerCancel()
+			select {
+			case <-workerDone:
+			case <-time.After(10 * time.Second):
+				log.Printf("[api] timed out waiting for embedded worker pool to stop")
+			}
+		}()
 	}
 
 	router := api.NewRouter(q, problemCatalog, cfg.AllowedOrigins, authHandler)
@@ -177,23 +220,30 @@ func main() {
 		IdleTimeout:  60 * time.Second,
 	}
 
+	errCh := make(chan error, 1)
 	go func() {
 		log.Printf("[api] listening on %s (queue=%s, sandbox=%s, embedded_worker=%v, db=%v)",
 			cfg.APIPort, cfg.QueueDriver, cfg.SandboxDriver, cfg.EmbeddedWorker, pgStore != nil)
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			log.Fatalf("[api] server error: %v", err)
+			errCh <- fmt.Errorf("server error: %w", err)
 		}
 	}()
 
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, syscall.SIGINT, syscall.SIGTERM)
-	<-stop
+	defer signal.Stop(stop)
+
+	select {
+	case err := <-errCh:
+		return err
+	case <-stop:
+	}
 
 	log.Println("[api] shutting down gracefully...")
-	workerCancel()
 	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer shutdownCancel()
 	if err := srv.Shutdown(shutdownCtx); err != nil {
 		log.Printf("[api] shutdown error: %v", err)
 	}
+	return nil
 }

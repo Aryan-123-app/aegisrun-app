@@ -15,6 +15,7 @@ import {
 import { AuthModal } from './components/AuthModal';
 import { CommandPalette } from './components/CommandPalette';
 import { ConsolePane, ConsoleTab } from './components/ConsolePane';
+import { ContactModal } from './components/ContactModal';
 import { DiffModal } from './components/DiffModal';
 import { EditorPane } from './components/EditorPane';
 import { Header } from './components/Header';
@@ -113,6 +114,7 @@ export default function App() {
   const [settingsMode, setSettingsMode] = useState<'settings' | 'shortcuts'>('settings');
   const [diffEntry, setDiffEntry] = useState<HistoryEntry | null>(null);
   const [authOpen, setAuthOpen] = useState(false);
+  const [contactOpen, setContactOpen] = useState(false);
   const [token, setToken] = useState<string | null>(() => {
     try { return localStorage.getItem(TOKEN_KEY); } catch { return null; }
   });
@@ -667,6 +669,7 @@ export default function App() {
                 if (token) clearUserSubmissions(token).catch(() => {});
                 pushToast('Submissions cleared', 'info');
               }}
+              onOpenContact={() => setContactOpen(true)}
               onOpenShortcuts={() => {
                 setSettingsMode('shortcuts');
                 setSettingsOpen(true);
@@ -789,6 +792,7 @@ export default function App() {
           setSettingsMode('settings');
           setSettingsOpen(true);
         }}
+        onOpenContact={() => setContactOpen(true)}
         onToggleFullscreen={handleToggleFullscreen}
       />
 
@@ -813,6 +817,13 @@ export default function App() {
         providers={authProviders}
         onSuccess={handleAuthSuccess}
         onClose={() => setAuthOpen(false)}
+      />
+
+      <ContactModal
+        open={contactOpen}
+        user={user}
+        onSent={(msg) => pushToast('Message sent', 'success', msg)}
+        onClose={() => setContactOpen(false)}
       />
 
       <ToastStack

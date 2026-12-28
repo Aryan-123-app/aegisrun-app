@@ -34,6 +34,13 @@ type Config struct {
 	GoogleCallbackURL   string
 	FrontendURL         string
 
+	SMTPHost            string
+	SMTPPort            string
+	SMTPUser            string
+	SMTPPass            string
+	SMTPFrom            string
+	SupportToEmail      string
+
 	RedisAddr           string
 	RedisPassword       string
 	RedisDB             int
@@ -94,6 +101,13 @@ func Load() Config {
 		GoogleClientSecret:  strings.TrimSpace(os.Getenv("GOOGLE_CLIENT_SECRET")),
 		GoogleCallbackURL:   strings.TrimSpace(os.Getenv("GOOGLE_CALLBACK_URL")),
 		FrontendURL:         strings.TrimSpace(os.Getenv("FRONTEND_URL")),
+
+		SMTPHost:            getEnv("SMTP_HOST", "smtp.gmail.com"),
+		SMTPPort:            getEnv("SMTP_PORT", "587"),
+		SMTPUser:            strings.TrimSpace(os.Getenv("SMTP_USER")),
+		SMTPPass:            strings.TrimSpace(os.Getenv("SMTP_PASS")),
+		SMTPFrom:            strings.TrimSpace(os.Getenv("SMTP_FROM")),
+		SupportToEmail:      strings.TrimSpace(os.Getenv("SUPPORT_TO_EMAIL")),
 		RedisAddr:           getEnv("REDIS_ADDR", "localhost:6379"),
 		RedisPassword:       os.Getenv("REDIS_PASSWORD"),
 		RedisDB:             getEnvInt("REDIS_DB", 0),

@@ -1,6 +1,16 @@
 import { FormEvent, useEffect, useState } from 'react';
-import { Github, Loader2, Lock, Mail, Shield, User as UserIcon, X } from 'lucide-react';
-import { API_BASE, loginUser, registerUser } from '../api';
+import {
+  ArrowLeft,
+  Github,
+  KeyRound,
+  Loader2,
+  Lock,
+  Mail,
+  Shield,
+  User as UserIcon,
+  X,
+} from 'lucide-react';
+import { API_BASE, loginUser, registerUser, requestPasswordReset, resetPassword } from '../api';
 import { AuthProviders, User } from '../types';
 
 interface AuthModalProps {
@@ -11,16 +21,19 @@ interface AuthModalProps {
 }
 
 export function AuthModal({ open, providers, onSuccess, onClose }: AuthModalProps) {
-  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [mode, setMode] = useState<'login' | 'register' | 'forgot' | 'reset'>('login');
   const [email, setEmail] = useState('');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [resetCode, setResetCode] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
     setError(null);
+    setNotice(null);
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
@@ -33,8 +46,23 @@ export function AuthModal({ open, providers, onSuccess, onClose }: AuthModalProp
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
+    setNotice(null);
     setSubmitting(true);
     try {
+      if (mode === 'forgot') {
+        const resp = await requestPasswordReset(email);
+        setNotice(resp.message);
+        setMode('reset');
+        return;
+      }
+      if (mode === 'reset') {
+        const resp = await resetPassword({ email, code: resetCode, new_password: password });
+        setNotice(resp.message);
+        setPassword('');
+        setResetCode('');
+        setMode('login');
+        return;
+      }
       const resp =
         mode === 'login'
           ? await loginUser({ email, password })
@@ -51,6 +79,13 @@ export function AuthModal({ open, providers, onSuccess, onClose }: AuthModalProp
     }
   };
 
+  const title =
+    mode === 'login'
+      ? 'Sign in to AegisRun'
+      : mode === 'register'
+        ? 'Create your account'
+        : 'Reset your password';
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/70 backdrop-blur-[2px]" onClick={onClose} />
@@ -61,11 +96,11 @@ export function AuthModal({ open, providers, onSuccess, onClose }: AuthModalProp
               <Shield className="w-4 h-4 text-cyan-300" />
             </div>
             <div>
-              <h2 className="text-sm font-semibold text-white">
-                {mode === 'login' ? 'Sign in to AegisRun' : 'Create your account'}
-              </h2>
+              <h2 className="text-sm font-semibold text-white">{title}</h2>
               <p className="text-[11px] text-slate-400">
-                Sync solved badges, drafts &amp; submissions
+                {mode === 'forgot' || mode === 'reset'
+                  ? 'We will email you a 6-digit verification code'
+                  : 'Sync solved badges, drafts & submissions'}
               </p>
             </div>
           </div>
@@ -79,28 +114,49 @@ export function AuthModal({ open, providers, onSuccess, onClose }: AuthModalProp
         </div>
 
         <div className="px-5 pb-5 space-y-4">
-          {/* Mode Tabs */}
-          <div className="grid grid-cols-2 p-0.5 rounded-lg bg-obsidian-900 border border-obsidian-700/80">
-            {(['login', 'register'] as const).map((m) => (
-              <button
-                key={m}
-                type="button"
-                onClick={() => {
-                  setMode(m);
-                  setError(null);
-                }}
-                className={`py-1.5 rounded-md text-xs font-medium transition ${
-                  mode === m ? 'bg-obsidian-750 text-white' : 'text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                {m === 'login' ? 'Sign In' : 'Register'}
-              </button>
-            ))}
-          </div>
+          {(mode === 'login' || mode === 'register') ? (
+            <div className="grid grid-cols-2 p-0.5 rounded-lg bg-obsidian-900 border border-obsidian-700/80">
+              {(['login', 'register'] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => {
+                    setMode(m);
+                    setError(null);
+                    setNotice(null);
+                  }}
+                  className={`py-1.5 rounded-md text-xs font-medium transition ${
+                    mode === m ? 'bg-obsidian-750 text-white' : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  {m === 'login' ? 'Sign In' : 'Register'}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setMode('login');
+                setError(null);
+                setNotice(null);
+              }}
+              className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-white transition"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              Back to Sign In
+            </button>
+          )}
 
           {!providers.database && (
             <div className="p-2.5 rounded-lg border border-amber-500/30 bg-amber-500/10 text-[11px] text-amber-200">
               Account sync requires <code className="font-mono">DATABASE_URL</code> on the server.
+            </div>
+          )}
+
+          {notice && (
+            <div className="p-2.5 rounded-lg border border-emerald-500/35 bg-emerald-500/10 text-[11.5px] text-emerald-200">
+              {notice}
             </div>
           )}
 
@@ -110,7 +166,7 @@ export function AuthModal({ open, providers, onSuccess, onClose }: AuthModalProp
             </div>
           )}
 
-          {(providers.google || providers.github) && (
+          {(mode === 'login' || mode === 'register') && (providers.google || providers.github) && (
             <>
               <div className="space-y-2">
                 {providers.google && (
@@ -188,18 +244,51 @@ export function AuthModal({ open, providers, onSuccess, onClose }: AuthModalProp
               </div>
             )}
 
-            <div className="relative">
-              <Lock className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="password"
-                required
-                minLength={6}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Password (min 6 chars)"
-                className="w-full h-9 pl-9 pr-3 rounded-lg bg-obsidian-900 border border-obsidian-700 text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-cyan-500/60"
-              />
-            </div>
+            {mode === 'reset' && (
+              <div className="relative">
+                <KeyRound className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  required
+                  maxLength={6}
+                  value={resetCode}
+                  onChange={(e) => setResetCode(e.target.value.replace(/\D/g, ''))}
+                  placeholder="6-digit code from email"
+                  className="w-full h-9 pl-9 pr-3 rounded-lg bg-obsidian-900 border border-obsidian-700 text-xs font-mono tracking-widest text-slate-100 placeholder:text-slate-500 placeholder:tracking-normal focus:outline-none focus:border-cyan-500/60"
+                />
+              </div>
+            )}
+
+            {mode !== 'forgot' && (
+              <div className="relative">
+                <Lock className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder={mode === 'reset' ? 'New password (min 6 chars)' : 'Password (min 6 chars)'}
+                  className="w-full h-9 pl-9 pr-3 rounded-lg bg-obsidian-900 border border-obsidian-700 text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-cyan-500/60"
+                />
+              </div>
+            )}
+
+            {mode === 'login' && providers.email && (
+              <div className="text-right">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('forgot');
+                    setError(null);
+                    setNotice(null);
+                  }}
+                  className="text-[11px] text-cyan-400 hover:text-cyan-300 transition"
+                >
+                  Forgot password?
+                </button>
+              </div>
+            )}
 
             <button
               type="submit"
@@ -207,7 +296,13 @@ export function AuthModal({ open, providers, onSuccess, onClose }: AuthModalProp
               className="w-full h-9 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-45 text-xs font-semibold text-white inline-flex items-center justify-center gap-1.5 transition"
             >
               {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-              {mode === 'login' ? 'Sign In' : 'Create Account'}
+              {mode === 'login'
+                ? 'Sign In'
+                : mode === 'register'
+                  ? 'Create Account'
+                  : mode === 'forgot'
+                    ? 'Send Reset Code'
+                    : 'Update Password'}
             </button>
           </form>
         </div>
@@ -215,4 +310,3 @@ export function AuthModal({ open, providers, onSuccess, onClose }: AuthModalProp
     </div>
   );
 }
-

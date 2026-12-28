@@ -36,11 +36,15 @@ func NewRouter(q JobQueue, catalog ProblemCatalog, allowedOrigins []string, auth
 		apiGroup.GET("/submissions/:job_id", handler.GetSubmission)
 
 		if ah != nil {
+			apiGroup.POST("/contact", ah.Contact)
+
 			authGroup := apiGroup.Group("/auth")
 			{
 				authGroup.GET("/providers", ah.Providers)
 				authGroup.POST("/register", ah.Register)
 				authGroup.POST("/login", ah.Login)
+				authGroup.POST("/forgot-password", ah.ForgotPassword)
+				authGroup.POST("/reset-password", ah.ResetPassword)
 				authGroup.GET("/me", ah.RequireAuth(), ah.Me)
 				authGroup.GET("/github", ah.GitHubStart)
 				authGroup.GET("/github/callback", ah.GitHubCallback)

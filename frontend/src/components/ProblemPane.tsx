@@ -12,6 +12,7 @@ import {
   HelpCircle,
   History,
   Lightbulb,
+  Mail,
   Maximize2,
   Minimize2,
   RotateCcw,
@@ -46,6 +47,7 @@ interface ProblemPaneProps {
   onLoadSolution: (lang: Language, code: string) => void;
   onCompareHistory: (entry: HistoryEntry) => void;
   onClearHistory: () => void;
+  onOpenContact: () => void;
   onOpenShortcuts: () => void;
 }
 
@@ -118,6 +120,7 @@ export function ProblemPane({
   onLoadSolution,
   onCompareHistory,
   onClearHistory,
+  onOpenContact,
   onOpenShortcuts,
 }: ProblemPaneProps) {
   const [tab, setTab] = useState<'description' | 'editorial' | 'submissions'>('description');
@@ -663,6 +666,14 @@ export function ProblemPane({
             className="w-7 h-7 inline-flex items-center justify-center rounded-md text-slate-400 hover:text-slate-200 hover:bg-obsidian-750 transition"
           >
             <Copy className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={onOpenContact}
+            title="Contact & Feedback"
+            className="w-7 h-7 inline-flex items-center justify-center rounded-md text-slate-400 hover:text-slate-200 hover:bg-obsidian-750 transition"
+          >
+            <Mail className="w-3.5 h-3.5" />
           </button>
           <button
             type="button"

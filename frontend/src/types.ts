@@ -139,6 +139,7 @@ export interface AuthProviders {
   database: boolean;
   github: boolean;
   google: boolean;
+  email?: boolean;
 }
 
 export interface UserSyncState {

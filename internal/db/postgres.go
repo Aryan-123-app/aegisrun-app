@@ -131,6 +131,18 @@ CREATE TABLE IF NOT EXISTS user_problem_state (
 	updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
 	PRIMARY KEY (user_id, problem_id)
 );
+
+CREATE TABLE IF NOT EXISTS password_reset_tokens (
+	id         SERIAL PRIMARY KEY,
+	email      TEXT NOT NULL,
+	code_hash  TEXT NOT NULL,
+	expires_at TIMESTAMPTZ NOT NULL,
+	used       BOOLEAN NOT NULL DEFAULT FALSE,
+	created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_password_reset_email
+	ON password_reset_tokens (email, created_at DESC);
 `
 	if _, err := s.pool.Exec(ctx, ddl); err != nil {
 		return fmt.Errorf("run schema migrations: %w", err)
@@ -561,5 +573,54 @@ func (s *Store) SetUserDraft(ctx context.Context, userID, problemID, language, c
 		DO UPDATE SET drafts = user_problem_state.drafts || EXCLUDED.drafts, updated_at = NOW()
 	`, userID, problemID, patch)
 	return err
+}
+
+// --- Password Reset Tokens (bcrypt-hashed 6-digit codes) ---
+
+func (s *Store) SaveResetCode(ctx context.Context, email, codeHash string, expiresAt time.Time) error {
+	email = strings.ToLower(strings.TrimSpace(email))
+	// Invalidate any previous unused codes for this email.
+	_, _ = s.pool.Exec(ctx, `UPDATE password_reset_tokens SET used = TRUE WHERE email = $1 AND used = FALSE`, email)
+	_, err := s.pool.Exec(ctx, `
+		INSERT INTO password_reset_tokens (email, code_hash, expires_at)
+		VALUES ($1, $2, $3)
+	`, email, codeHash, expiresAt)
+	return err
+}
+
+func (s *Store) GetLatestResetCode(ctx context.Context, email string) (id int, codeHash string, expiresAt time.Time, err error) {
+	email = strings.ToLower(strings.TrimSpace(email))
+	err = s.pool.QueryRow(ctx, `
+		SELECT id, code_hash, expires_at
+		FROM password_reset_tokens
+		WHERE email = $1 AND used = FALSE
+		ORDER BY created_at DESC
+		LIMIT 1
+	`, email).Scan(&id, &codeHash, &expiresAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, "", time.Time{}, ErrNotFound
+	}
+	return id, codeHash, expiresAt, err
+}
+
+func (s *Store) ConsumeResetAndUpdatePassword(ctx context.Context, tokenID int, email, newPasswordHash string) error {
+	email = strings.ToLower(strings.TrimSpace(email))
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+
+	if _, err := tx.Exec(ctx, `UPDATE password_reset_tokens SET used = TRUE WHERE id = $1`, tokenID); err != nil {
+		return err
+	}
+	tag, err := tx.Exec(ctx, `UPDATE users SET password_hash = $1 WHERE email = $2`, newPasswordHash, email)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return tx.Commit(ctx)
 }
 
