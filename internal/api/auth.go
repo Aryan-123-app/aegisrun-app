@@ -49,6 +49,7 @@ type UserStore interface {
 	UpsertGitHubUser(ctx context.Context, githubID int64, email, username, avatarURL string) (models.User, bool, error)
 	UpsertGoogleUser(ctx context.Context, googleID, email, username, avatarURL string) (models.User, bool, error)
 	GetUserSync(ctx context.Context, userID string) (models.UserProblemSync, error)
+	GetUserStats(ctx context.Context, userID string) (models.UserStats, error)
 	SetUserStar(ctx context.Context, userID, problemID string, starred bool) error
 	SetUserDraft(ctx context.Context, userID, problemID, language, code string) error
 	ListUserSubmissions(ctx context.Context, userID, problemID string, limit int) ([]models.SubmissionRecord, error)
@@ -643,6 +644,16 @@ func (a *AuthHandler) GetSync(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, syncState)
+}
+
+// GetStats handles GET /api/user/stats.
+func (a *AuthHandler) GetStats(c *gin.Context) {
+	stats, err := a.store.GetUserStats(c.Request.Context(), c.GetString(ctxUserIDKey))
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to load user stats"})
+		return
+	}
+	c.JSON(http.StatusOK, stats)
 }
 
 // SetStar handles PUT /api/user/star/:problem_id.

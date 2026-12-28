@@ -5,6 +5,7 @@ import {
   fetchMe,
   fetchProblems,
   fetchSubmissionSnapshot,
+  fetchUserStats,
   fetchUserSubmissions,
   fetchUserSync,
   openJobSocket,
@@ -12,6 +13,7 @@ import {
   saveUserStar,
   submitCode,
 } from './api';
+import { ActivityModal } from './components/ActivityModal';
 import { AuthModal } from './components/AuthModal';
 import { CommandPalette } from './components/CommandPalette';
 import { ConsolePane, ConsoleTab } from './components/ConsolePane';
@@ -25,6 +27,7 @@ import { SettingsModal } from './components/SettingsModal';
 import { SnowfallOverlay } from './components/SnowfallOverlay';
 import { ToastStack } from './components/ToastStack';
 import { STARTER_TEMPLATES, wrapWithDriver } from './data/solutions';
+import { computeLocalStats } from './utils/stats';
 import {
   AuthProviders,
   CustomTestcase,
@@ -37,6 +40,7 @@ import {
   SubmissionMode,
   ToastMessage,
   User,
+  UserStats,
 } from './types';
 
 const DRAFT_KEY = 'aegisrun.drafts.v2';
@@ -115,6 +119,9 @@ export default function App() {
   const [diffEntry, setDiffEntry] = useState<HistoryEntry | null>(null);
   const [authOpen, setAuthOpen] = useState(false);
   const [contactOpen, setContactOpen] = useState(false);
+  const [activityOpen, setActivityOpen] = useState(false);
+  const [serverStats, setServerStats] = useState<UserStats | null>(null);
+  const [statsLoading, setStatsLoading] = useState(false);
   const [token, setToken] = useState<string | null>(() => {
     try { return localStorage.getItem(TOKEN_KEY); } catch { return null; }
   });
@@ -139,6 +146,11 @@ export default function App() {
 
   const solvedIds = useMemo(() => new Set(solvedArr), [solvedArr]);
   const starredIds = useMemo(() => new Set(starredArr), [starredArr]);
+  const localStats = useMemo(
+    () => computeLocalStats(problems, solvedIds, history),
+    [problems, solvedIds, history],
+  );
+  const activeStats = user && serverStats ? serverStats : localStats;
   const activeProblem = problems.find((p) => p.id === activeProblemId) ?? null;
   const draftKey = `${activeProblemId}:${language}`;
   const currentCode =
@@ -194,15 +206,38 @@ export default function App() {
     }
   }, [pushToast]);
 
-  // Hydrate user profile, synced badges/stars/drafts, and submit-only history when signed in.
+  const refreshStats = useCallback(async (authToken?: string | null) => {
+    const activeToken = authToken ?? token;
+    if (!activeToken) {
+      setServerStats(null);
+      return;
+    }
+    setStatsLoading(true);
+    try {
+      const next = await fetchUserStats(activeToken);
+      setServerStats(next);
+    } catch {
+      // keep previous or local stats
+    } finally {
+      setStatsLoading(false);
+    }
+  }, [token]);
+
+  // Hydrate user profile, synced badges/stars/drafts, stats, and submit-only history when signed in.
   useEffect(() => {
     if (!token) {
       setUser(null);
+      setServerStats(null);
       return;
     }
     let cancelled = false;
-    Promise.all([fetchMe(token), fetchUserSync(token), fetchUserSubmissions(token)])
-      .then(([me, syncState, subs]) => {
+    Promise.all([
+      fetchMe(token),
+      fetchUserSync(token),
+      fetchUserSubmissions(token),
+      fetchUserStats(token).catch(() => null),
+    ])
+      .then(([me, syncState, subs, stats]) => {
         if (cancelled) return;
         setUser(me);
         if (syncState.solved.length > 0) {
@@ -215,6 +250,7 @@ export default function App() {
           setDrafts((prev) => ({ ...prev, ...syncState.drafts }));
         }
         setHistory(subs);
+        if (stats) setServerStats(stats);
       })
       .catch(() => {
         if (cancelled) return;
@@ -460,6 +496,12 @@ export default function App() {
                 },
                 ...prev.slice(0, 39),
               ]);
+              // Refresh persisted stats shortly after submission so DB write completes first.
+              if (token) {
+                window.setTimeout(() => {
+                  refreshStats(token);
+                }, 400);
+              }
             }
           }
         }
@@ -508,7 +550,7 @@ export default function App() {
         pushToast('Submission failed', 'error', msg);
       }
     },
-    [activeProblem, cleanupStreams, currentCode, isBusy, language, maximizedPane, pushToast, selectedInputIdx, testcases, token],
+    [activeProblem, cleanupStreams, currentCode, isBusy, language, maximizedPane, pushToast, refreshStats, selectedInputIdx, testcases, token],
   );
 
   const handleRunDefault = () => {
@@ -605,6 +647,8 @@ export default function App() {
         problems={problems}
         activeProblem={activeProblem}
         solvedCount={solvedIds.size}
+        points={activeStats.total_points}
+        streak={activeStats.current_streak}
         isBusy={isBusy}
         activeMode={activeMode}
         elapsedMs={elapsedMs}
@@ -612,6 +656,10 @@ export default function App() {
         snowfallEnabled={settings.snowfall}
         user={user}
         onOpenAuth={() => setAuthOpen(true)}
+        onOpenActivity={() => {
+          setActivityOpen(true);
+          if (token) refreshStats(token);
+        }}
         onLogout={handleLogout}
         onOpenProblemDrawer={() => setDrawerOpen(true)}
         onPrevProblem={handlePrevProblem}
@@ -792,6 +840,10 @@ export default function App() {
           setSettingsMode('settings');
           setSettingsOpen(true);
         }}
+        onOpenActivity={() => {
+          setActivityOpen(true);
+          if (token) refreshStats(token);
+        }}
         onOpenContact={() => setContactOpen(true)}
         onToggleFullscreen={handleToggleFullscreen}
       />
@@ -824,6 +876,16 @@ export default function App() {
         user={user}
         onSent={(msg) => pushToast('Message sent', 'success', msg)}
         onClose={() => setContactOpen(false)}
+      />
+
+      <ActivityModal
+        open={activityOpen}
+        stats={activeStats}
+        user={user}
+        loading={statsLoading}
+        onRefresh={() => refreshStats(token)}
+        onOpenAuth={() => setAuthOpen(true)}
+        onClose={() => setActivityOpen(false)}
       />
 
       <ToastStack

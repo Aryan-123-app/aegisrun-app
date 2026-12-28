@@ -9,6 +9,7 @@ import {
   RotateCcw,
   Search,
   Settings,
+  Trophy,
 } from 'lucide-react';
 import { LANGUAGES, Language, Problem } from '../types';
 
@@ -17,7 +18,7 @@ interface CommandItem {
   group: string;
   label: string;
   hint?: string;
-  icon: 'run' | 'submit' | 'reset' | 'settings' | 'problem' | 'lang' | 'fullscreen' | 'contact';
+  icon: 'run' | 'submit' | 'reset' | 'settings' | 'problem' | 'lang' | 'fullscreen' | 'contact' | 'activity';
   action: () => void;
 }
 
@@ -32,6 +33,7 @@ interface CommandPaletteProps {
   onReset: () => void;
   onOpenSettings: () => void;
   onOpenContact: () => void;
+  onOpenActivity: () => void;
   onToggleFullscreen: () => void;
 }
 
@@ -46,6 +48,7 @@ export function CommandPalette({
   onReset,
   onOpenSettings,
   onOpenContact,
+  onOpenActivity,
   onToggleFullscreen,
 }: CommandPaletteProps) {
   const [query, setQuery] = useState('');
@@ -58,6 +61,7 @@ export function CommandPalette({
       { id: 'act-fullscreen', group: 'Actions', label: 'Toggle Fullscreen View', hint: 'Ctrl+Shift+F', icon: 'fullscreen', action: onToggleFullscreen },
       { id: 'act-reset', group: 'Actions', label: 'Reset Code to Starter Template', icon: 'reset', action: onReset },
       { id: 'act-settings', group: 'Actions', label: 'Open Editor Settings', icon: 'settings', action: onOpenSettings },
+      { id: 'act-activity', group: 'Actions', label: 'View Activity & Points', icon: 'activity', action: onOpenActivity },
       { id: 'act-contact', group: 'Actions', label: 'Send Feedback / Contact', icon: 'contact', action: onOpenContact },
     ];
     const langItems: CommandItem[] = LANGUAGES.map((l) => ({
@@ -76,7 +80,7 @@ export function CommandPalette({
       action: () => onSelectProblem(p.id),
     }));
     return [...base, ...langItems, ...problemItems];
-  }, [problems, onRun, onSubmit, onToggleFullscreen, onReset, onOpenSettings, onOpenContact, onSelectLanguage, onSelectProblem]);
+  }, [problems, onRun, onSubmit, onToggleFullscreen, onReset, onOpenSettings, onOpenActivity, onOpenContact, onSelectLanguage, onSelectProblem]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -133,6 +137,8 @@ export function CommandPalette({
         return <RotateCcw className="w-3.5 h-3.5 text-slate-400" />;
       case 'settings':
         return <Settings className="w-3.5 h-3.5 text-slate-400" />;
+      case 'activity':
+        return <Trophy className="w-3.5 h-3.5 text-amber-400" />;
       case 'contact':
         return <Mail className="w-3.5 h-3.5 text-indigo-400" />;
       case 'lang':

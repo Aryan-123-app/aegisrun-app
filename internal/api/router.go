@@ -55,6 +55,7 @@ func NewRouter(q JobQueue, catalog ProblemCatalog, allowedOrigins []string, auth
 			userGroup := apiGroup.Group("/user", ah.RequireAuth())
 			{
 				userGroup.GET("/state", ah.GetSync)
+				userGroup.GET("/stats", ah.GetStats)
 				userGroup.PUT("/star/:problem_id", ah.SetStar)
 				userGroup.PUT("/draft/:problem_id", ah.SetDraft)
 				userGroup.GET("/submissions", ah.ListSubmissions)

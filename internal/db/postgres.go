@@ -579,6 +579,148 @@ func (s *Store) SetUserDraft(ctx context.Context, userID, problemID, language, c
 	return err
 }
 
+// --- User Stats (Points, Streaks & Daily Submission Activity Heatmap) ---
+
+func addDifficultyCount(dc *models.DifficultyCounts, difficulty string, count int) {
+	switch strings.ToLower(strings.TrimSpace(difficulty)) {
+	case "easy":
+		dc.Easy += count
+	case "medium":
+		dc.Medium += count
+	case "hard":
+		dc.Hard += count
+	}
+	dc.Total += count
+}
+
+func computeStreaks(sortedDays []time.Time, todayUTC time.Time) (current, maxStreak int) {
+	if len(sortedDays) == 0 {
+		return 0, 0
+	}
+	run := 1
+	maxStreak = 1
+	for i := 1; i < len(sortedDays); i++ {
+		diff := int(sortedDays[i].Sub(sortedDays[i-1]).Hours() / 24)
+		if diff == 1 {
+			run++
+			if run > maxStreak {
+				maxStreak = run
+			}
+		} else if diff > 1 {
+			run = 1
+		}
+	}
+	last := sortedDays[len(sortedDays)-1]
+	daysSinceLast := int(todayUTC.Sub(last).Hours() / 24)
+	if daysSinceLast <= 1 {
+		current = 1
+		for i := len(sortedDays) - 2; i >= 0; i-- {
+			diff := int(sortedDays[i+1].Sub(sortedDays[i]).Hours() / 24)
+			if diff == 1 {
+				current++
+			} else if diff > 1 {
+				break
+			}
+		}
+	}
+	return current, maxStreak
+}
+
+func (s *Store) GetUserStats(ctx context.Context, userID string) (models.UserStats, error) {
+	stats := models.UserStats{
+		DailyCounts: make([]models.DailyActivity, 0),
+	}
+
+	// 1. Total catalog counts by difficulty.
+	totalRows, err := s.pool.Query(ctx, `SELECT difficulty, COUNT(*) FROM problems GROUP BY difficulty`)
+	if err != nil {
+		return stats, fmt.Errorf("count problems: %w", err)
+	}
+	for totalRows.Next() {
+		var diff string
+		var cnt int
+		if totalRows.Scan(&diff, &cnt) == nil {
+			addDifficultyCount(&stats.TotalByDifficulty, diff, cnt)
+		}
+	}
+	totalRows.Close()
+
+	// 2. User solved counts by difficulty.
+	solvedRows, err := s.pool.Query(ctx, `
+		SELECT p.difficulty, COUNT(*)
+		FROM user_problem_state u
+		JOIN problems p ON p.id = u.problem_id
+		WHERE u.user_id = $1 AND u.solved = TRUE
+		GROUP BY p.difficulty
+	`, userID)
+	if err != nil {
+		return stats, fmt.Errorf("count solved: %w", err)
+	}
+	for solvedRows.Next() {
+		var diff string
+		var cnt int
+		if solvedRows.Scan(&diff, &cnt) == nil {
+			addDifficultyCount(&stats.SolvedByDifficulty, diff, cnt)
+		}
+	}
+	solvedRows.Close()
+
+	// 3. Daily submit-mode activity counts (all-time for accurate streaks, last 365 days for heatmap).
+	dayRows, err := s.pool.Query(ctx, `
+		SELECT TO_CHAR((created_at AT TIME ZONE 'UTC')::date, 'YYYY-MM-DD') AS day,
+		       COUNT(*)::int AS total,
+		       COUNT(*) FILTER (WHERE verdict = 'Accepted')::int AS accepted
+		FROM submissions
+		WHERE user_id = $1 AND mode = 'submit'
+		GROUP BY day
+		ORDER BY day ASC
+	`, userID)
+	if err != nil {
+		return stats, fmt.Errorf("query daily activity: %w", err)
+	}
+	defer dayRows.Close()
+
+	nowUTC := time.Now().UTC()
+	todayUTC := time.Date(nowUTC.Year(), nowUTC.Month(), nowUTC.Day(), 0, 0, 0, 0, time.UTC)
+	yearCutoff := todayUTC.AddDate(0, 0, -365)
+
+	activeDays := make([]time.Time, 0)
+	for dayRows.Next() {
+		var dayStr string
+		var total, accepted int
+		if err := dayRows.Scan(&dayStr, &total, &accepted); err != nil {
+			continue
+		}
+		stats.TotalSubmissions += total
+		stats.AcceptedSubmissions += accepted
+		parsed, err := time.Parse("2006-01-02", dayStr)
+		if err != nil {
+			continue
+		}
+		parsed = time.Date(parsed.Year(), parsed.Month(), parsed.Day(), 0, 0, 0, 0, time.UTC)
+		activeDays = append(activeDays, parsed)
+		if !parsed.Before(yearCutoff) {
+			stats.SubmissionsPastYear += total
+			stats.DailyCounts = append(stats.DailyCounts, models.DailyActivity{
+				Date:     dayStr,
+				Count:    total,
+				Accepted: accepted,
+			})
+		}
+	}
+
+	stats.TotalActiveDays = len(activeDays)
+	stats.CurrentStreak, stats.MaxStreak = computeStreaks(activeDays, todayUTC)
+
+	stats.SolvedPoints = stats.SolvedByDifficulty.Easy*10 +
+		stats.SolvedByDifficulty.Medium*25 +
+		stats.SolvedByDifficulty.Hard*50
+	stats.ActivityPoints = stats.TotalActiveDays * 5
+	stats.TotalPoints = stats.SolvedPoints + stats.ActivityPoints
+
+	return stats, nil
+}
+
 // --- Password Reset Tokens (bcrypt-hashed 6-digit codes) ---
 
 func (s *Store) SaveResetCode(ctx context.Context, email, codeHash string, expiresAt time.Time) error {

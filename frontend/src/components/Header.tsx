@@ -19,6 +19,7 @@ import {
   Shuffle,
   Snowflake,
   Timer,
+  Trophy,
 } from 'lucide-react';
 import { Problem, SubmissionMode, User } from '../types';
 
@@ -26,6 +27,8 @@ interface HeaderProps {
   problems: Problem[];
   activeProblem: Problem | null;
   solvedCount: number;
+  points: number;
+  streak: number;
   isBusy: boolean;
   activeMode: SubmissionMode | null;
   elapsedMs: number;
@@ -33,6 +36,7 @@ interface HeaderProps {
   snowfallEnabled: boolean;
   user: User | null;
   onOpenAuth: () => void;
+  onOpenActivity: () => void;
   onLogout: () => void;
   onOpenProblemDrawer: () => void;
   onPrevProblem: () => void;
@@ -56,6 +60,8 @@ export function Header({
   problems,
   activeProblem,
   solvedCount,
+  points,
+  streak,
   isBusy,
   activeMode,
   elapsedMs,
@@ -63,6 +69,7 @@ export function Header({
   snowfallEnabled,
   user,
   onOpenAuth,
+  onOpenActivity,
   onLogout,
   onOpenProblemDrawer,
   onPrevProblem,
@@ -223,13 +230,18 @@ export function Header({
 
       {/* RIGHT: Solved Streak, Timer, Snowfall, Settings, Fullscreen */}
       <div className="flex items-center gap-1.5">
-        <div
-          className="hidden sm:inline-flex items-center gap-1 h-8 px-2 rounded-lg bg-obsidian-875/80 border border-obsidian-700/60 text-xs font-mono text-amber-300"
-          title={`Solved ${solvedCount} of ${problems.length} problems`}
+        <button
+          type="button"
+          onClick={onOpenActivity}
+          className="hidden sm:inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg bg-obsidian-875/80 hover:bg-obsidian-800 border border-obsidian-700/60 hover:border-amber-500/35 text-xs font-mono transition"
+          title={`${points} pts · ${streak}d streak · ${solvedCount}/${problems.length} solved — click to view activity graph`}
         >
-          <Flame className="w-3.5 h-3.5 text-amber-400 fill-amber-400/20" />
-          <span>{solvedCount}</span>
-        </div>
+          <Flame className={`w-3.5 h-3.5 ${streak > 0 ? 'text-amber-400 fill-amber-400/25' : 'text-slate-500'}`} />
+          <span className={streak > 0 ? 'text-amber-300' : 'text-slate-400'}>{streak}</span>
+          <span className="w-px h-3 bg-obsidian-700" />
+          <Trophy className="w-3 h-3 text-amber-400" />
+          <span className="text-slate-100">{points}</span>
+        </button>
 
         {/* Coding Stopwatch */}
         <div ref={timerRef} className="relative hidden sm:block">
@@ -358,6 +370,18 @@ export function Header({
                     Synced across devices
                   </div>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUserMenuOpen(false);
+                    onOpenActivity();
+                  }}
+                  className="w-full px-2.5 py-1.5 rounded-lg text-xs text-slate-200 hover:bg-obsidian-750 inline-flex items-center gap-2 transition mb-0.5"
+                >
+                  <Trophy className="w-3.5 h-3.5 text-amber-400" />
+                  Activity &amp; Points
+                  <span className="ml-auto text-[10px] font-mono text-amber-300">{points}</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => {

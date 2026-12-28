@@ -74,9 +74,40 @@ type SubmissionRecord struct {
 
 // UserProblemSync holds a user's cross-device solved badges, stars, and per-language drafts.
 type UserProblemSync struct {
-	Solved  []string            `json:"solved"`
-	Starred []string            `json:"starred"`
-	Drafts  map[string]string   `json:"drafts"`
+	Solved  []string          `json:"solved"`
+	Starred []string          `json:"starred"`
+	Drafts  map[string]string `json:"drafts"`
+}
+
+// DifficultyCounts breaks down problem counts by difficulty tier.
+type DifficultyCounts struct {
+	Easy   int `json:"easy"`
+	Medium int `json:"medium"`
+	Hard   int `json:"hard"`
+	Total  int `json:"total"`
+}
+
+// DailyActivity summarizes a user's submit-mode activity on a single UTC calendar date.
+type DailyActivity struct {
+	Date     string `json:"date"`
+	Count    int    `json:"count"`
+	Accepted int    `json:"accepted"`
+}
+
+// UserStats powers the LeetCode-style points badge, streaks, solved ring, and 52-week activity heatmap.
+type UserStats struct {
+	TotalPoints          int              `json:"total_points"`
+	SolvedPoints         int              `json:"solved_points"`
+	ActivityPoints       int              `json:"activity_points"`
+	TotalSubmissions     int              `json:"total_submissions"`
+	AcceptedSubmissions  int              `json:"accepted_submissions"`
+	TotalActiveDays      int              `json:"total_active_days"`
+	CurrentStreak        int              `json:"current_streak"`
+	MaxStreak            int              `json:"max_streak"`
+	SolvedByDifficulty   DifficultyCounts `json:"solved_by_difficulty"`
+	TotalByDifficulty    DifficultyCounts `json:"total_by_difficulty"`
+	DailyCounts          []DailyActivity  `json:"daily_counts"`
+	SubmissionsPastYear  int              `json:"submissions_past_year"`
 }
 
 // Problem describes a coding challenge served by GET /api/problems (in-memory in Phase 2, Postgres in Phase 3).

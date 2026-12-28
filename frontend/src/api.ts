@@ -8,6 +8,7 @@ import {
   SubmissionMode,
   SubmitResponse,
   User,
+  UserStats,
   UserSyncState,
 } from './types';
 
@@ -103,6 +104,12 @@ export async function fetchMe(token: string): Promise<User> {
 export async function fetchUserSync(token: string): Promise<UserSyncState> {
   const res = await fetch(`${API_BASE}/api/user/state`, { headers: authHeaders(token) });
   if (!res.ok) throw new Error('Failed to load user state');
+  return res.json();
+}
+
+export async function fetchUserStats(token: string): Promise<UserStats> {
+  const res = await fetch(`${API_BASE}/api/user/stats`, { headers: authHeaders(token) });
+  if (!res.ok) throw new Error('Failed to load user stats');
   return res.json();
 }
 

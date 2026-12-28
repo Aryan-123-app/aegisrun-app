@@ -148,6 +148,34 @@ export interface UserSyncState {
   drafts: Record<string, string>;
 }
 
+export interface DifficultyCounts {
+  easy: number;
+  medium: number;
+  hard: number;
+  total: number;
+}
+
+export interface DailyActivity {
+  date: string; // YYYY-MM-DD (UTC)
+  count: number;
+  accepted: number;
+}
+
+export interface UserStats {
+  total_points: number;
+  solved_points: number;
+  activity_points: number;
+  total_submissions: number;
+  accepted_submissions: number;
+  total_active_days: number;
+  current_streak: number;
+  max_streak: number;
+  solved_by_difficulty: DifficultyCounts;
+  total_by_difficulty: DifficultyCounts;
+  daily_counts: DailyActivity[];
+  submissions_past_year: number;
+}
+
 export interface LanguageMeta {
   id: Language;
   label: string;
