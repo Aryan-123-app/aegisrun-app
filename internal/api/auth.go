@@ -46,8 +46,8 @@ type UserStore interface {
 	CreateUser(ctx context.Context, email, username, passwordHash string) (models.User, error)
 	GetUserByEmailWithHash(ctx context.Context, email string) (models.User, string, error)
 	GetUserByID(ctx context.Context, id string) (models.User, error)
-	UpsertGitHubUser(ctx context.Context, githubID int64, email, username, avatarURL string) (models.User, error)
-	UpsertGoogleUser(ctx context.Context, googleID, email, username, avatarURL string) (models.User, error)
+	UpsertGitHubUser(ctx context.Context, githubID int64, email, username, avatarURL string) (models.User, bool, error)
+	UpsertGoogleUser(ctx context.Context, googleID, email, username, avatarURL string) (models.User, bool, error)
 	GetUserSync(ctx context.Context, userID string) (models.UserProblemSync, error)
 	SetUserStar(ctx context.Context, userID, problemID string, starred bool) error
 	SetUserDraft(ctx context.Context, userID, problemID, language, code string) error
@@ -223,13 +223,22 @@ func (a *AuthHandler) Register(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to sign token"})
 		return
 	}
-	if a.mailer != nil && a.mailer.Enabled() {
-		appURL := a.frontendURL()
-		mailer.SendAsync("welcome", func() error {
-			return a.mailer.SendWelcome(user.Email, user.Username, appURL)
-		})
-	}
+	a.sendWelcomeAsync(user)
 	c.JSON(http.StatusCreated, gin.H{"token": token, "user": user})
+}
+
+func (a *AuthHandler) sendWelcomeAsync(user models.User) {
+	if a.mailer == nil || !a.mailer.Enabled() {
+		return
+	}
+	email := strings.ToLower(strings.TrimSpace(user.Email))
+	if email == "" || strings.HasSuffix(email, "@users.noreply.github.com") {
+		return
+	}
+	appURL := a.frontendURL()
+	mailer.SendAsync("welcome", func() error {
+		return a.mailer.SendWelcome(email, user.Username, appURL)
+	})
 }
 
 type loginReq struct {
@@ -325,7 +334,7 @@ func (a *AuthHandler) GitHubCallback(c *gin.Context) {
 		a.redirectWithError(c, "failed to load github profile")
 		return
 	}
-	user, err := a.store.UpsertGitHubUser(c.Request.Context(), ghUser.ID, ghUser.Email, ghUser.Login, ghUser.AvatarURL)
+	user, created, err := a.store.UpsertGitHubUser(c.Request.Context(), ghUser.ID, ghUser.Email, ghUser.Login, ghUser.AvatarURL)
 	if err != nil {
 		a.redirectWithError(c, "failed to save user")
 		return
@@ -334,6 +343,9 @@ func (a *AuthHandler) GitHubCallback(c *gin.Context) {
 	if err != nil {
 		a.redirectWithError(c, "failed to sign token")
 		return
+	}
+	if created {
+		a.sendWelcomeAsync(user)
 	}
 
 	target := a.frontendURL()
@@ -439,7 +451,7 @@ func (a *AuthHandler) GoogleCallback(c *gin.Context) {
 		a.redirectWithError(c, "failed to load google profile")
 		return
 	}
-	user, err := a.store.UpsertGoogleUser(c.Request.Context(), gUser.Sub, gUser.Email, gUser.Name, gUser.Picture)
+	user, created, err := a.store.UpsertGoogleUser(c.Request.Context(), gUser.Sub, gUser.Email, gUser.Name, gUser.Picture)
 	if err != nil {
 		a.redirectWithError(c, "failed to save user")
 		return
@@ -448,6 +460,9 @@ func (a *AuthHandler) GoogleCallback(c *gin.Context) {
 	if err != nil {
 		a.redirectWithError(c, "failed to sign token")
 		return
+	}
+	if created {
+		a.sendWelcomeAsync(user)
 	}
 
 	target := strings.TrimRight(strings.TrimSpace(a.google.FrontendURL), "/")

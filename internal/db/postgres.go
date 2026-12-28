@@ -243,7 +243,7 @@ func (s *Store) GetUserByID(ctx context.Context, id string) (models.User, error)
 	return u, nil
 }
 
-func (s *Store) UpsertGitHubUser(ctx context.Context, githubID int64, email, username, avatarURL string) (models.User, error) {
+func (s *Store) UpsertGitHubUser(ctx context.Context, githubID int64, email, username, avatarURL string) (models.User, bool, error) {
 	email = strings.ToLower(strings.TrimSpace(email))
 	if email == "" {
 		email = fmt.Sprintf("github-%d@users.noreply.github.com", githubID)
@@ -256,29 +256,31 @@ func (s *Store) UpsertGitHubUser(ctx context.Context, githubID int64, email, use
 		RETURNING id, email, username, avatar_url, github_id, google_id, created_at
 	`, githubID, username, avatarURL).Scan(&u.ID, &u.Email, &u.Username, &u.AvatarURL, &u.GitHubID, &u.GoogleID, &u.CreatedAt)
 	if err == nil {
-		return u, nil
+		return u, false, nil
 	}
 	if !errors.Is(err, pgx.ErrNoRows) {
-		return models.User{}, err
+		return models.User{}, false, err
 	}
 
 	// Link to an existing account with the same email, or create a new user.
+	// (xmax = 0) is true only when PostgreSQL performed an INSERT rather than an ON CONFLICT UPDATE.
 	id := uuid.NewString()
+	var created bool
 	err = s.pool.QueryRow(ctx, `
 		INSERT INTO users (id, email, username, github_id, avatar_url)
 		VALUES ($1, $2, $3, $4, $5)
 		ON CONFLICT (email) DO UPDATE
 		SET github_id = EXCLUDED.github_id,
 		    avatar_url = CASE WHEN EXCLUDED.avatar_url <> '' THEN EXCLUDED.avatar_url ELSE users.avatar_url END
-		RETURNING id, email, username, avatar_url, github_id, google_id, created_at
-	`, id, email, username, githubID, avatarURL).Scan(&u.ID, &u.Email, &u.Username, &u.AvatarURL, &u.GitHubID, &u.GoogleID, &u.CreatedAt)
+		RETURNING id, email, username, avatar_url, github_id, google_id, created_at, (xmax = 0) AS created
+	`, id, email, username, githubID, avatarURL).Scan(&u.ID, &u.Email, &u.Username, &u.AvatarURL, &u.GitHubID, &u.GoogleID, &u.CreatedAt, &created)
 	if err != nil {
-		return models.User{}, fmt.Errorf("upsert github user: %w", err)
+		return models.User{}, false, fmt.Errorf("upsert github user: %w", err)
 	}
-	return u, nil
+	return u, created, nil
 }
 
-func (s *Store) UpsertGoogleUser(ctx context.Context, googleID, email, username, avatarURL string) (models.User, error) {
+func (s *Store) UpsertGoogleUser(ctx context.Context, googleID, email, username, avatarURL string) (models.User, bool, error) {
 	email = strings.ToLower(strings.TrimSpace(email))
 	username = strings.TrimSpace(username)
 	if username == "" {
@@ -295,26 +297,28 @@ func (s *Store) UpsertGoogleUser(ctx context.Context, googleID, email, username,
 		RETURNING id, email, username, avatar_url, github_id, google_id, created_at
 	`, googleID, username, avatarURL).Scan(&u.ID, &u.Email, &u.Username, &u.AvatarURL, &u.GitHubID, &u.GoogleID, &u.CreatedAt)
 	if err == nil {
-		return u, nil
+		return u, false, nil
 	}
 	if !errors.Is(err, pgx.ErrNoRows) {
-		return models.User{}, err
+		return models.User{}, false, err
 	}
 
 	// Link to an existing account with the same email, or create a new user.
+	// (xmax = 0) is true only when PostgreSQL performed an INSERT rather than an ON CONFLICT UPDATE.
 	id := uuid.NewString()
+	var created bool
 	err = s.pool.QueryRow(ctx, `
 		INSERT INTO users (id, email, username, google_id, avatar_url)
 		VALUES ($1, $2, $3, $4, $5)
 		ON CONFLICT (email) DO UPDATE
 		SET google_id = EXCLUDED.google_id,
 		    avatar_url = CASE WHEN EXCLUDED.avatar_url <> '' THEN EXCLUDED.avatar_url ELSE users.avatar_url END
-		RETURNING id, email, username, avatar_url, github_id, google_id, created_at
-	`, id, email, username, googleID, avatarURL).Scan(&u.ID, &u.Email, &u.Username, &u.AvatarURL, &u.GitHubID, &u.GoogleID, &u.CreatedAt)
+		RETURNING id, email, username, avatar_url, github_id, google_id, created_at, (xmax = 0) AS created
+	`, id, email, username, googleID, avatarURL).Scan(&u.ID, &u.Email, &u.Username, &u.AvatarURL, &u.GitHubID, &u.GoogleID, &u.CreatedAt, &created)
 	if err != nil {
-		return models.User{}, fmt.Errorf("upsert google user: %w", err)
+		return models.User{}, false, fmt.Errorf("upsert google user: %w", err)
 	}
-	return u, nil
+	return u, created, nil
 }
 
 // --- Problems (implements same contract as *problems.Catalog) ---
