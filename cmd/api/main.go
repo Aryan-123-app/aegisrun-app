@@ -125,18 +125,20 @@ func run() error {
 	)
 
 	gmailMailer := mailer.New(mailer.Config{
-		Host:      cfg.SMTPHost,
-		Port:      cfg.SMTPPort,
-		User:      cfg.SMTPUser,
-		Pass:      cfg.SMTPPass,
-		From:      cfg.SMTPFrom,
-		SupportTo: cfg.SupportToEmail,
+		Host:         cfg.SMTPHost,
+		Port:         cfg.SMTPPort,
+		User:         cfg.SMTPUser,
+		Pass:         cfg.SMTPPass,
+		From:         cfg.SMTPFrom,
+		SupportTo:    cfg.SupportToEmail,
+		BrevoAPIKey:  cfg.BrevoAPIKey,
+		ResendAPIKey: cfg.ResendAPIKey,
 	})
 	authHandler.SetMailer(gmailMailer)
 	if gmailMailer.Enabled() {
-		log.Printf("[api] Gmail SMTP mailer enabled (%s:%s)", cfg.SMTPHost, cfg.SMTPPort)
+		log.Printf("[api] email mailer enabled (transport=%s)", gmailMailer.Transport())
 	} else {
-		log.Printf("[api] SMTP_USER/SMTP_PASS not set; email features disabled")
+		log.Printf("[api] no email transport configured (set BREVO_API_KEY, RESEND_API_KEY, or SMTP_USER/SMTP_PASS); email features disabled")
 	}
 
 	var closer func() error

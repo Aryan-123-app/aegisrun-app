@@ -1,6 +1,9 @@
 package mailer
 
 import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -84,6 +87,66 @@ func TestTemplatesEscapeUserInputAndSanitizeURL(t *testing.T) {
 	}
 	if !strings.Contains(htmlC, "mailto:eve@example.com") {
 		t.Errorf("contact HTML missing mailto reply link")
+	}
+}
+
+func TestBrevoHTTPTransport(t *testing.T) {
+	var gotKey string
+	var gotPayload map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotKey = r.Header.Get("api-key")
+		_ = json.NewDecoder(r.Body).Decode(&gotPayload)
+		w.WriteHeader(http.StatusCreated)
+		_, _ = w.Write([]byte(`{"messageId":"<123@brevo>"}`))
+	}))
+	defer srv.Close()
+
+	m := New(Config{
+		BrevoAPIKey: "xkeysib-test",
+		BrevoURL:    srv.URL,
+		User:        "owner@gmail.com",
+	})
+	if m.Transport() != "brevo" {
+		t.Fatalf("expected brevo transport, got %q", m.Transport())
+	}
+	if err := m.SendWelcome("newuser@example.com", "Alex", "https://aegisrun.vercel.app"); err != nil {
+		t.Fatalf("SendWelcome failed: %v", err)
+	}
+	if gotKey != "xkeysib-test" {
+		t.Errorf("expected api-key header, got %q", gotKey)
+	}
+	if gotPayload["subject"] != "Welcome to AegisRun" {
+		t.Errorf("unexpected subject: %v", gotPayload["subject"])
+	}
+}
+
+func TestResendHTTPTransport(t *testing.T) {
+	var gotAuth string
+	var gotPayload map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotAuth = r.Header.Get("Authorization")
+		_ = json.NewDecoder(r.Body).Decode(&gotPayload)
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"id":"re_123"}`))
+	}))
+	defer srv.Close()
+
+	m := New(Config{
+		ResendAPIKey: "re_test",
+		ResendURL:    srv.URL,
+		From:         "sender@example.com",
+	})
+	if m.Transport() != "resend" {
+		t.Fatalf("expected resend transport, got %q", m.Transport())
+	}
+	if err := m.SendPasswordReset("user@example.com", "654321"); err != nil {
+		t.Fatalf("SendPasswordReset failed: %v", err)
+	}
+	if gotAuth != "Bearer re_test" {
+		t.Errorf("expected Bearer auth header, got %q", gotAuth)
+	}
+	if gotPayload["from"] != "AegisRun <sender@example.com>" {
+		t.Errorf("unexpected from: %v", gotPayload["from"])
 	}
 }
 

@@ -40,6 +40,8 @@ type Config struct {
 	SMTPPass            string
 	SMTPFrom            string
 	SupportToEmail      string
+	BrevoAPIKey         string
+	ResendAPIKey        string
 
 	RedisAddr           string
 	RedisPassword       string
@@ -108,6 +110,8 @@ func Load() Config {
 		SMTPPass:            strings.TrimSpace(os.Getenv("SMTP_PASS")),
 		SMTPFrom:            strings.TrimSpace(os.Getenv("SMTP_FROM")),
 		SupportToEmail:      strings.TrimSpace(os.Getenv("SUPPORT_TO_EMAIL")),
+		BrevoAPIKey:         strings.TrimSpace(os.Getenv("BREVO_API_KEY")),
+		ResendAPIKey:        strings.TrimSpace(os.Getenv("RESEND_API_KEY")),
 		RedisAddr:           getEnv("REDIS_ADDR", "localhost:6379"),
 		RedisPassword:       os.Getenv("REDIS_PASSWORD"),
 		RedisDB:             getEnvInt("REDIS_DB", 0),

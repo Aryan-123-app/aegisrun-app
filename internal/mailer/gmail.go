@@ -5,35 +5,52 @@ import (
 	"crypto/rand"
 	"crypto/tls"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"html"
+	"io"
 	"log"
 	"mime/quotedprintable"
 	"net"
+	"net/http"
 	"net/smtp"
 	"net/url"
 	"strings"
 	"time"
 )
 
-const defaultAppURL = "https://aegisrun.vercel.app"
+const (
+	defaultAppURL    = "https://aegisrun.vercel.app"
+	defaultBrevoURL  = "https://api.brevo.com/v3/smtp/email"
+	defaultResendURL = "https://api.resend.com/emails"
+	defaultSender    = "AegisRun"
+)
 
-// Config holds SMTP settings (defaults target Gmail STARTTLS on port 587).
+var mailerHTTPClient = &http.Client{Timeout: 12 * time.Second}
+
+// Config holds email transport settings.
+// On hosts that block outbound SMTP ports (like Render Free), configure BrevoAPIKey or ResendAPIKey to send over HTTPS (port 443).
 type Config struct {
-	Host      string
-	Port      string
-	User      string
-	Pass      string
-	From      string
-	SupportTo string
+	Host         string
+	Port         string
+	User         string
+	Pass         string
+	From         string
+	SupportTo    string
+	BrevoAPIKey  string
+	BrevoURL     string
+	ResendAPIKey string
+	ResendURL    string
 }
 
-// Mailer sends transactional multipart (plain-text + HTML) emails over SMTP (Gmail App Password compatible).
+// Mailer sends transactional multipart (plain-text + HTML) emails via Brevo HTTPS API,
+// Resend HTTPS API, or SMTP (Gmail App Password compatible).
 type Mailer struct {
 	cfg Config
 }
 
-// New creates a Mailer. If User or Pass is empty, Enabled() returns false and sends become safe no-ops.
+// New creates a Mailer. Priority: Brevo HTTPS API > Resend HTTPS API > SMTP.
+// If no transport is configured, Enabled() returns false and sends become safe no-ops.
 func New(cfg Config) *Mailer {
 	cfg.Host = strings.TrimSpace(cfg.Host)
 	if cfg.Host == "" {
@@ -46,20 +63,55 @@ func New(cfg Config) *Mailer {
 	cfg.User = strings.TrimSpace(cfg.User)
 	// Strip spaces that Google inserts when copying 16-char App Passwords.
 	cfg.Pass = strings.ReplaceAll(strings.TrimSpace(cfg.Pass), " ", "")
+	cfg.BrevoAPIKey = strings.TrimSpace(cfg.BrevoAPIKey)
+	cfg.BrevoURL = strings.TrimSpace(cfg.BrevoURL)
+	if cfg.BrevoURL == "" {
+		cfg.BrevoURL = defaultBrevoURL
+	}
+	cfg.ResendAPIKey = strings.TrimSpace(cfg.ResendAPIKey)
+	cfg.ResendURL = strings.TrimSpace(cfg.ResendURL)
+	if cfg.ResendURL == "" {
+		cfg.ResendURL = defaultResendURL
+	}
 	cfg.From = strings.TrimSpace(cfg.From)
 	if cfg.From == "" {
-		cfg.From = cfg.User
+		if cfg.User != "" {
+			cfg.From = cfg.User
+		} else if cfg.ResendAPIKey != "" && cfg.BrevoAPIKey == "" {
+			cfg.From = "onboarding@resend.dev"
+		}
 	}
 	cfg.SupportTo = strings.TrimSpace(cfg.SupportTo)
 	if cfg.SupportTo == "" {
-		cfg.SupportTo = cfg.User
+		if cfg.User != "" {
+			cfg.SupportTo = cfg.User
+		} else {
+			cfg.SupportTo = parseEmailOnly(cfg.From)
+		}
 	}
 	return &Mailer{cfg: cfg}
 }
 
-// Enabled reports whether SMTP credentials are configured.
+// Transport reports the active delivery backend: "brevo", "resend", "smtp", or "".
+func (m *Mailer) Transport() string {
+	if m == nil {
+		return ""
+	}
+	if m.cfg.BrevoAPIKey != "" && parseEmailOnly(m.cfg.From) != "" {
+		return "brevo"
+	}
+	if m.cfg.ResendAPIKey != "" && parseEmailOnly(m.cfg.From) != "" {
+		return "resend"
+	}
+	if m.cfg.User != "" && m.cfg.Pass != "" {
+		return "smtp"
+	}
+	return ""
+}
+
+// Enabled reports whether an email transport is configured.
 func (m *Mailer) Enabled() bool {
-	return m != nil && m.cfg.User != "" && m.cfg.Pass != ""
+	return m.Transport() != ""
 }
 
 // SendWelcome dispatches a welcome email to a newly registered user.
@@ -314,11 +366,129 @@ func buildContactEmail(senderName, senderEmail, subject, message string, receive
 }
 
 func (m *Mailer) sendMultipart(to, replyTo, subject, textBody, htmlBody string) error {
+	switch m.Transport() {
+	case "brevo":
+		return m.sendViaBrevo(to, replyTo, subject, textBody, htmlBody)
+	case "resend":
+		return m.sendViaResend(to, replyTo, subject, textBody, htmlBody)
+	case "smtp":
+		return m.sendViaSMTP(to, replyTo, subject, textBody, htmlBody)
+	default:
+		return fmt.Errorf("email service is not configured")
+	}
+}
+
+func parseEmailOnly(from string) string {
+	clean := stripCRLF(from)
+	if start := strings.Index(clean, "<"); start >= 0 {
+		if end := strings.Index(clean[start+1:], ">"); end >= 0 {
+			return strings.TrimSpace(clean[start+1 : start+1+end])
+		}
+	}
+	return clean
+}
+
+func (m *Mailer) sendViaBrevo(to, replyTo, subject, textBody, htmlBody string) error {
+	type brevoParty struct {
+		Email string `json:"email"`
+		Name  string `json:"name,omitempty"`
+	}
+	payload := struct {
+		Sender      brevoParty   `json:"sender"`
+		To          []brevoParty `json:"to"`
+		ReplyTo     *brevoParty  `json:"replyTo,omitempty"`
+		Subject     string       `json:"subject"`
+		HTMLContent string       `json:"htmlContent"`
+		TextContent string       `json:"textContent"`
+	}{
+		Sender:      brevoParty{Name: defaultSender, Email: parseEmailOnly(m.cfg.From)},
+		To:          []brevoParty{{Email: stripCRLF(to)}},
+		Subject:     stripCRLF(subject),
+		HTMLContent: htmlBody,
+		TextContent: textBody,
+	}
+	if cleanReply := stripCRLF(replyTo); cleanReply != "" {
+		payload.ReplyTo = &brevoParty{Email: cleanReply}
+	}
+	body, err := json.Marshal(payload)
+	if err != nil {
+		return fmt.Errorf("brevo marshal: %w", err)
+	}
+	req, err := http.NewRequest(http.MethodPost, m.cfg.BrevoURL, bytes.NewReader(body))
+	if err != nil {
+		return fmt.Errorf("brevo request: %w", err)
+	}
+	req.Header.Set("accept", "application/json")
+	req.Header.Set("content-type", "application/json")
+	req.Header.Set("api-key", m.cfg.BrevoAPIKey)
+
+	resp, err := mailerHTTPClient.Do(req)
+	if err != nil {
+		return fmt.Errorf("brevo send: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		respBody, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
+		return fmt.Errorf("brevo HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(respBody)))
+	}
+	return nil
+}
+
+func (m *Mailer) sendViaResend(to, replyTo, subject, textBody, htmlBody string) error {
+	payload := struct {
+		From    string   `json:"from"`
+		To      []string `json:"to"`
+		ReplyTo string   `json:"reply_to,omitempty"`
+		Subject string   `json:"subject"`
+		HTML    string   `json:"html"`
+		Text    string   `json:"text"`
+	}{
+		From:    formatFromHeader(m.cfg.From),
+		To:      []string{stripCRLF(to)},
+		ReplyTo: stripCRLF(replyTo),
+		Subject: stripCRLF(subject),
+		HTML:    htmlBody,
+		Text:    textBody,
+	}
+	body, err := json.Marshal(payload)
+	if err != nil {
+		return fmt.Errorf("resend marshal: %w", err)
+	}
+	req, err := http.NewRequest(http.MethodPost, m.cfg.ResendURL, bytes.NewReader(body))
+	if err != nil {
+		return fmt.Errorf("resend request: %w", err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+m.cfg.ResendAPIKey)
+
+	resp, err := mailerHTTPClient.Do(req)
+	if err != nil {
+		return fmt.Errorf("resend send: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		respBody, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
+		return fmt.Errorf("resend HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(respBody)))
+	}
+	return nil
+}
+
+func (m *Mailer) sendViaSMTP(to, replyTo, subject, textBody, htmlBody string) error {
 	msg := buildMIMEMessage(m.cfg.From, to, replyTo, subject, textBody, htmlBody)
 	addr := net.JoinHostPort(m.cfg.Host, m.cfg.Port)
 
 	dialer := &net.Dialer{Timeout: 10 * time.Second}
-	conn, err := dialer.Dial("tcp", addr)
+	var conn net.Conn
+	var err error
+	if m.cfg.Port == "465" {
+		tlsDialer := &tls.Dialer{
+			NetDialer: dialer,
+			Config:    &tls.Config{ServerName: m.cfg.Host, MinVersion: tls.VersionTLS12},
+		}
+		conn, err = tlsDialer.Dial("tcp", addr)
+	} else {
+		conn, err = dialer.Dial("tcp", addr)
+	}
 	if err != nil {
 		return fmt.Errorf("smtp dial %s: %w", addr, err)
 	}
@@ -329,10 +499,12 @@ func (m *Mailer) sendMultipart(to, replyTo, subject, textBody, htmlBody string) 
 	}
 	defer client.Close()
 
-	if ok, _ := client.Extension("STARTTLS"); ok {
-		tlsCfg := &tls.Config{ServerName: m.cfg.Host, MinVersion: tls.VersionTLS12}
-		if err := client.StartTLS(tlsCfg); err != nil {
-			return fmt.Errorf("smtp starttls: %w", err)
+	if m.cfg.Port != "465" {
+		if ok, _ := client.Extension("STARTTLS"); ok {
+			tlsCfg := &tls.Config{ServerName: m.cfg.Host, MinVersion: tls.VersionTLS12}
+			if err := client.StartTLS(tlsCfg); err != nil {
+				return fmt.Errorf("smtp starttls: %w", err)
+			}
 		}
 	}
 
