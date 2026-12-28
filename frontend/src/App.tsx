@@ -642,7 +642,7 @@ export default function App() {
   };
 
   return (
-    <div className="ide-canvas h-screen w-screen flex flex-col overflow-hidden text-slate-200">
+    <div className="ide-canvas h-screen w-screen flex flex-col overflow-hidden text-ivory-muted">
       <Header
         problems={problems}
         activeProblem={activeProblem}

@@ -57,12 +57,12 @@ export function ContactModal({ open, user, onSent, onClose }: ContactModalProps)
       <div className="relative w-full max-w-md rounded-2xl border border-obsidian-700 bg-obsidian-875 shadow-2xl overflow-hidden animate-fade-up">
         <div className="px-5 py-4 border-b border-obsidian-700/80 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center">
-              <Mail className="w-4 h-4 text-cyan-300" />
+            <div className="w-8 h-8 rounded-lg bg-acid/12 border border-acid/30 flex items-center justify-center">
+              <Mail className="w-4 h-4 text-acid" />
             </div>
             <div>
-              <h2 className="text-sm font-semibold text-white">Contact &amp; Feedback</h2>
-              <p className="text-[11px] text-slate-400">
+              <h2 className="text-sm font-semibold text-ivory">Contact &amp; Feedback</h2>
+              <p className="text-[11px] text-sage-light">
                 Report a bug, suggest a problem, or reach out
               </p>
             </div>
@@ -70,7 +70,7 @@ export function ContactModal({ open, user, onSent, onClose }: ContactModalProps)
           <button
             type="button"
             onClick={onClose}
-            className="w-7 h-7 inline-flex items-center justify-center rounded-md text-slate-400 hover:text-white hover:bg-obsidian-750 transition"
+            className="w-7 h-7 inline-flex items-center justify-center rounded-md text-sage-light hover:text-ivory hover:bg-obsidian-750 transition"
           >
             <X className="w-4 h-4" />
           </button>
@@ -90,7 +90,7 @@ export function ContactModal({ open, user, onSent, onClose }: ContactModalProps)
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Your name"
-              className="h-9 px-3 rounded-lg bg-obsidian-900 border border-obsidian-700 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-cyan-500/60"
+              className="h-9 px-3 rounded-lg bg-obsidian-900 border border-obsidian-700 text-ivory placeholder:text-sage focus:outline-none focus:border-acid/60"
             />
             <input
               type="email"
@@ -98,7 +98,7 @@ export function ContactModal({ open, user, onSent, onClose }: ContactModalProps)
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="Your email"
-              className="h-9 px-3 rounded-lg bg-obsidian-900 border border-obsidian-700 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-cyan-500/60"
+              className="h-9 px-3 rounded-lg bg-obsidian-900 border border-obsidian-700 text-ivory placeholder:text-sage focus:outline-none focus:border-acid/60"
             />
           </div>
 
@@ -107,7 +107,7 @@ export function ContactModal({ open, user, onSent, onClose }: ContactModalProps)
             value={subject}
             onChange={(e) => setSubject(e.target.value)}
             placeholder="Subject (optional)"
-            className="w-full h-9 px-3 rounded-lg bg-obsidian-900 border border-obsidian-700 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-cyan-500/60"
+            className="w-full h-9 px-3 rounded-lg bg-obsidian-900 border border-obsidian-700 text-ivory placeholder:text-sage focus:outline-none focus:border-acid/60"
           />
 
           <textarea
@@ -117,13 +117,13 @@ export function ContactModal({ open, user, onSent, onClose }: ContactModalProps)
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             placeholder="Write your message..."
-            className="w-full h-28 p-3 rounded-lg bg-obsidian-900 border border-obsidian-700 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-cyan-500/60 resize-none"
+            className="w-full h-28 p-3 rounded-lg bg-obsidian-900 border border-obsidian-700 text-ivory placeholder:text-sage focus:outline-none focus:border-acid/60 resize-none"
           />
 
           <button
             type="submit"
             disabled={sending}
-            className="w-full h-9 rounded-lg bg-cyan-600 hover:bg-cyan-500 disabled:opacity-45 font-semibold text-white inline-flex items-center justify-center gap-1.5 transition"
+            className="w-full h-9 rounded-lg bg-acid hover:bg-acid-hover text-obsidian-950 disabled:opacity-45 font-semibold inline-flex items-center justify-center gap-1.5 transition"
           >
             {sending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
             Send Message

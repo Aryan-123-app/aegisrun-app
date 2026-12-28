@@ -13,11 +13,11 @@ export function getVerdictMeta(verdict: Verdict): VerdictMeta {
     case 'Accepted':
     case 'Executed':
       return {
-        badge: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
-        text: 'text-emerald-400',
-        border: 'border-emerald-500/30',
-        bg: 'bg-emerald-500/10',
-        dot: 'bg-emerald-400',
+        badge: 'bg-acid/12 text-acid border-acid/30',
+        text: 'text-acid',
+        border: 'border-acid/30',
+        bg: 'bg-acid/10',
+        dot: 'bg-acid',
       };
     case 'Time Limit Exceeded':
       return {
@@ -29,11 +29,11 @@ export function getVerdictMeta(verdict: Verdict): VerdictMeta {
       };
     case 'Pending':
       return {
-        badge: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
-        text: 'text-cyan-400',
-        border: 'border-cyan-500/30',
-        bg: 'bg-cyan-500/10',
-        dot: 'bg-cyan-400',
+        badge: 'bg-sage/20 text-ivory border-sage/40',
+        text: 'text-ivory',
+        border: 'border-sage/40',
+        bg: 'bg-sage/15',
+        dot: 'bg-acid',
       };
     case 'Wrong Answer':
     case 'Compilation Error':
@@ -54,13 +54,13 @@ export function getVerdictMeta(verdict: Verdict): VerdictMeta {
 export function getDifficultyBadge(difficulty: string): string {
   switch (difficulty.toLowerCase()) {
     case 'easy':
-      return 'bg-emerald-500/10 text-emerald-300 border-emerald-500/25';
+      return 'bg-acid/10 text-acid border-acid/25';
     case 'medium':
       return 'bg-amber-500/10 text-amber-300 border-amber-500/25';
     case 'hard':
       return 'bg-rose-500/10 text-rose-300 border-rose-500/25';
     default:
-      return 'bg-slate-500/10 text-slate-300 border-slate-500/25';
+      return 'bg-sage/15 text-ivory-muted border-sage/30';
   }
 }
 

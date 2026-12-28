@@ -120,11 +120,11 @@ export function Header({
           className="flex items-center gap-2 pr-2.5 pl-1 py-1 rounded-lg hover:bg-obsidian-800/80 transition"
           title="Open Problem List"
         >
-          <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-cyan-500/25 via-emerald-500/20 to-amber-500/15 border border-cyan-400/35 flex items-center justify-center shadow-sm">
-            <Shield className="w-3.5 h-3.5 text-cyan-300" />
+          <div className="w-7 h-7 rounded-lg bg-ivory/10 border border-ivory/25 flex items-center justify-center shadow-sm">
+            <Shield className="w-3.5 h-3.5 text-ivory" />
           </div>
-          <span className="hidden sm:inline text-[13.5px] font-semibold tracking-tight text-white">
-            Aegis<span className="text-cyan-400">Run</span>
+          <span className="hidden sm:inline text-[13.5px] font-semibold tracking-tight text-ivory">
+            Aegis<span className="text-acid">Run</span>
           </span>
         </button>
 
@@ -134,10 +134,10 @@ export function Header({
           <button
             type="button"
             onClick={onOpenProblemDrawer}
-            className="inline-flex items-center gap-1.5 px-2.5 h-7 rounded-md text-xs font-medium text-slate-200 hover:bg-obsidian-750 transition"
+            className="inline-flex items-center gap-1.5 px-2.5 h-7 rounded-md text-xs font-medium text-ivory-muted hover:bg-obsidian-750 transition"
             title="Browse Problems"
           >
-            <List className="w-3.5 h-3.5 text-slate-400" />
+            <List className="w-3.5 h-3.5 text-sage-light" />
             <span className="hidden md:inline max-w-[140px] truncate">
               {activeProblem ? activeProblem.title : 'Problem List'}
             </span>
@@ -148,7 +148,7 @@ export function Header({
             onClick={onPrevProblem}
             disabled={!canNavigate}
             title="Previous Problem"
-            className="w-7 h-7 inline-flex items-center justify-center rounded-md text-slate-400 hover:text-white hover:bg-obsidian-750 disabled:opacity-35 transition"
+            className="w-7 h-7 inline-flex items-center justify-center rounded-md text-sage-light hover:text-ivory hover:bg-obsidian-750 disabled:opacity-35 transition"
           >
             <ChevronLeft className="w-3.5 h-3.5" />
           </button>
@@ -157,7 +157,7 @@ export function Header({
             onClick={onNextProblem}
             disabled={!canNavigate}
             title="Next Problem"
-            className="w-7 h-7 inline-flex items-center justify-center rounded-md text-slate-400 hover:text-white hover:bg-obsidian-750 disabled:opacity-35 transition"
+            className="w-7 h-7 inline-flex items-center justify-center rounded-md text-sage-light hover:text-ivory hover:bg-obsidian-750 disabled:opacity-35 transition"
           >
             <ChevronRight className="w-3.5 h-3.5" />
           </button>
@@ -166,7 +166,7 @@ export function Header({
             onClick={onShuffleProblem}
             disabled={!canNavigate}
             title="Pick Random Problem"
-            className="w-7 h-7 hidden sm:inline-flex items-center justify-center rounded-md text-slate-400 hover:text-white hover:bg-obsidian-750 disabled:opacity-35 transition"
+            className="w-7 h-7 hidden sm:inline-flex items-center justify-center rounded-md text-sage-light hover:text-ivory hover:bg-obsidian-750 disabled:opacity-35 transition"
           >
             <Shuffle className="w-3.5 h-3.5" />
           </button>
@@ -181,12 +181,12 @@ export function Header({
             onClick={onRun}
             disabled={isBusy || !activeProblem}
             title="Run sample / custom testcase (Ctrl+Enter)"
-            className="h-8 px-3.5 inline-flex items-center gap-1.5 rounded-md text-xs font-medium text-slate-100 hover:bg-obsidian-750 disabled:opacity-45 disabled:cursor-not-allowed transition"
+            className="h-8 px-3.5 inline-flex items-center gap-1.5 rounded-md text-xs font-medium text-ivory hover:bg-obsidian-750 disabled:opacity-45 disabled:cursor-not-allowed transition"
           >
             {isBusy && (activeMode === 'run' || activeMode === 'custom') ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin text-cyan-400" />
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-acid" />
             ) : (
-              <Play className="w-3.5 h-3.5 text-slate-200 fill-slate-200/80" />
+              <Play className="w-3.5 h-3.5 text-ivory fill-ivory/80" />
             )}
             <span className="hidden sm:inline">
               {isBusy && (activeMode === 'run' || activeMode === 'custom')
@@ -202,10 +202,10 @@ export function Header({
             onClick={onSubmit}
             disabled={isBusy || !activeProblem}
             title="Submit solution (Ctrl+Shift+Enter)"
-            className="h-8 px-3.5 inline-flex items-center gap-1.5 rounded-md text-xs font-semibold text-emerald-400 hover:text-emerald-300 hover:bg-emerald-500/15 disabled:opacity-45 disabled:cursor-not-allowed transition"
+            className="h-8 px-3.5 inline-flex items-center gap-1.5 rounded-md text-xs font-semibold text-acid hover:text-acid-hover hover:bg-acid/12 disabled:opacity-45 disabled:cursor-not-allowed transition"
           >
             {isBusy && activeMode === 'submit' ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-400" />
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-acid" />
             ) : (
               <CloudUpload className="w-3.5 h-3.5" />
             )}
@@ -221,7 +221,7 @@ export function Header({
           type="button"
           onClick={onOpenCommandPalette}
           title="Quick Search (Ctrl+K)"
-          className="hidden md:inline-flex items-center gap-1.5 h-9 px-2.5 rounded-lg bg-obsidian-875/80 border border-obsidian-700/70 text-[11px] font-mono text-slate-400 hover:text-slate-200 hover:bg-obsidian-800 transition"
+          className="hidden md:inline-flex items-center gap-1.5 h-9 px-2.5 rounded-lg bg-obsidian-875/80 border border-obsidian-700/70 text-[11px] font-mono text-sage-light hover:text-ivory-muted hover:bg-obsidian-800 transition"
         >
           <Command className="w-3 h-3" />
           <span>K</span>
@@ -233,14 +233,14 @@ export function Header({
         <button
           type="button"
           onClick={onOpenActivity}
-          className="hidden sm:inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg bg-obsidian-875/80 hover:bg-obsidian-800 border border-obsidian-700/60 hover:border-amber-500/35 text-xs font-mono transition"
+          className="hidden sm:inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg bg-obsidian-875/80 hover:bg-obsidian-800 border border-obsidian-700/70 hover:border-acid/40 text-xs font-mono transition"
           title={`${points} pts · ${streak}d streak · ${solvedCount}/${problems.length} solved — click to view activity graph`}
         >
-          <Flame className={`w-3.5 h-3.5 ${streak > 0 ? 'text-amber-400 fill-amber-400/25' : 'text-slate-500'}`} />
-          <span className={streak > 0 ? 'text-amber-300' : 'text-slate-400'}>{streak}</span>
+          <Flame className={`w-3.5 h-3.5 ${streak > 0 ? 'text-acid fill-acid/20' : 'text-sage'}`} />
+          <span className={streak > 0 ? 'text-acid' : 'text-sage-light'}>{streak}</span>
           <span className="w-px h-3 bg-obsidian-700" />
-          <Trophy className="w-3 h-3 text-amber-400" />
-          <span className="text-slate-100">{points}</span>
+          <Trophy className="w-3 h-3 text-ivory" />
+          <span className="text-ivory">{points}</span>
         </button>
 
         {/* Coding Stopwatch */}
@@ -251,8 +251,8 @@ export function Header({
             title="Session Timer"
             className={`h-8 px-2 inline-flex items-center gap-1 rounded-lg border text-[11px] font-mono transition ${
               timerRunning
-                ? 'bg-cyan-500/10 border-cyan-500/35 text-cyan-300'
-                : 'bg-obsidian-875/80 border-obsidian-700/60 text-slate-400 hover:text-slate-200 hover:bg-obsidian-800'
+                ? 'bg-acid/10 border-acid/35 text-acid'
+                : 'bg-obsidian-875/80 border-obsidian-700/60 text-sage-light hover:text-ivory hover:bg-obsidian-800'
             }`}
           >
             <Timer className="w-3.5 h-3.5" />
@@ -263,17 +263,17 @@ export function Header({
 
           {timerOpen && (
             <div className="absolute right-0 top-10 w-52 rounded-xl border border-obsidian-700 bg-obsidian-850 shadow-2xl p-3 animate-fade-up z-50">
-              <div className="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">
+              <div className="text-[11px] uppercase tracking-wider text-sage-light font-semibold">
                 Session Timer
               </div>
-              <div className="text-2xl font-mono font-semibold text-white my-2 tracking-wider">
+              <div className="text-2xl font-mono font-semibold text-ivory my-2 tracking-wider">
                 {formatStopwatch(timerSeconds)}
               </div>
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => setTimerRunning((r) => !r)}
-                  className="flex-1 h-7 rounded-md bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/35 text-cyan-300 text-xs font-medium inline-flex items-center justify-center gap-1 transition"
+                  className="flex-1 h-7 rounded-md bg-acid/15 hover:bg-acid/25 border border-acid/40 text-acid text-xs font-medium inline-flex items-center justify-center gap-1 transition"
                 >
                   {timerRunning ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
                   {timerRunning ? 'Pause' : 'Start'}
@@ -285,7 +285,7 @@ export function Header({
                     setTimerSeconds(0);
                   }}
                   title="Reset timer"
-                  className="w-7 h-7 rounded-md bg-obsidian-750 hover:bg-obsidian-700 border border-obsidian-700 text-slate-300 inline-flex items-center justify-center transition"
+                  className="w-7 h-7 rounded-md bg-obsidian-750 hover:bg-obsidian-700 border border-obsidian-700 text-ivory-muted inline-flex items-center justify-center transition"
                 >
                   <RotateCcw className="w-3 h-3" />
                 </button>
@@ -301,8 +301,8 @@ export function Header({
           title={snowfallEnabled ? 'Disable Snowfall' : 'Enable Snowfall'}
           className={`w-8 h-8 inline-flex items-center justify-center rounded-lg border transition ${
             snowfallEnabled
-              ? 'bg-sky-500/15 border-sky-400/35 text-sky-300'
-              : 'bg-obsidian-875/80 border-obsidian-700/60 text-slate-400 hover:text-white hover:bg-obsidian-800'
+              ? 'bg-sage/25 border-sage/50 text-ivory'
+              : 'bg-obsidian-875/80 border-obsidian-700/60 text-sage-light hover:text-ivory hover:bg-obsidian-800'
           }`}
         >
           <Snowflake className="w-3.5 h-3.5" />
@@ -313,7 +313,7 @@ export function Header({
           type="button"
           onClick={onOpenSettings}
           title="Editor Settings"
-          className="w-8 h-8 inline-flex items-center justify-center rounded-lg bg-obsidian-875/80 border border-obsidian-700/60 text-slate-400 hover:text-white hover:bg-obsidian-800 transition"
+          className="w-8 h-8 inline-flex items-center justify-center rounded-lg bg-obsidian-875/80 border border-obsidian-700/60 text-sage-light hover:text-ivory hover:bg-obsidian-800 transition"
         >
           <Settings className="w-3.5 h-3.5" />
         </button>
@@ -325,8 +325,8 @@ export function Header({
           title={isFullscreen ? 'Exit Fullscreen (Esc)' : 'Fullscreen Mode (Ctrl+Shift+F)'}
           className={`w-8 h-8 inline-flex items-center justify-center rounded-lg border transition ${
             isFullscreen
-              ? 'bg-cyan-500/15 border-cyan-500/40 text-cyan-300'
-              : 'bg-obsidian-875/80 border-obsidian-700/60 text-slate-400 hover:text-white hover:bg-obsidian-800'
+              ? 'bg-acid/12 border-acid/40 text-acid'
+              : 'bg-obsidian-875/80 border-obsidian-700/60 text-sage-light hover:text-ivory hover:bg-obsidian-800'
           }`}
         >
           {isFullscreen ? (
@@ -352,11 +352,11 @@ export function Header({
                   className="w-6 h-6 rounded-md object-cover"
                 />
               ) : (
-                <span className="w-6 h-6 rounded-md bg-gradient-to-br from-cyan-500/40 to-emerald-500/40 text-[11px] font-semibold text-white inline-flex items-center justify-center uppercase">
+                <span className="w-6 h-6 rounded-md bg-ivory/15 border border-ivory/25 text-[11px] font-semibold text-ivory inline-flex items-center justify-center uppercase">
                   {user.username.slice(0, 1)}
                 </span>
               )}
-              <span className="hidden md:inline text-xs font-medium text-slate-200 max-w-[90px] truncate">
+              <span className="hidden md:inline text-xs font-medium text-ivory max-w-[90px] truncate">
                 {user.username}
               </span>
             </button>
@@ -364,9 +364,9 @@ export function Header({
             {userMenuOpen && (
               <div className="absolute right-0 top-10 w-52 rounded-xl border border-obsidian-700 bg-obsidian-850 shadow-2xl p-2 animate-fade-up z-50">
                 <div className="px-2.5 py-2 border-b border-obsidian-700/70 mb-1.5">
-                  <div className="text-xs font-semibold text-white truncate">{user.username}</div>
-                  <div className="text-[11px] text-slate-400 truncate">{user.email}</div>
-                  <div className="text-[10px] font-mono text-emerald-400 mt-1">
+                  <div className="text-xs font-semibold text-ivory truncate">{user.username}</div>
+                  <div className="text-[11px] text-sage-light truncate">{user.email}</div>
+                  <div className="text-[10px] font-mono text-acid mt-1">
                     Synced across devices
                   </div>
                 </div>
@@ -376,11 +376,11 @@ export function Header({
                     setUserMenuOpen(false);
                     onOpenActivity();
                   }}
-                  className="w-full px-2.5 py-1.5 rounded-lg text-xs text-slate-200 hover:bg-obsidian-750 inline-flex items-center gap-2 transition mb-0.5"
+                  className="w-full px-2.5 py-1.5 rounded-lg text-xs text-ivory hover:bg-obsidian-750 inline-flex items-center gap-2 transition mb-0.5"
                 >
-                  <Trophy className="w-3.5 h-3.5 text-amber-400" />
+                  <Trophy className="w-3.5 h-3.5 text-acid" />
                   Activity &amp; Points
-                  <span className="ml-auto text-[10px] font-mono text-amber-300">{points}</span>
+                  <span className="ml-auto text-[10px] font-mono text-acid">{points}</span>
                 </button>
                 <button
                   type="button"
@@ -400,9 +400,9 @@ export function Header({
           <button
             type="button"
             onClick={onOpenAuth}
-            className="h-8 px-2.5 inline-flex items-center gap-1.5 rounded-lg bg-obsidian-875/90 hover:bg-obsidian-800 border border-obsidian-700/80 text-xs font-medium text-slate-200 transition"
+            className="h-8 px-2.5 inline-flex items-center gap-1.5 rounded-lg bg-obsidian-875/90 hover:bg-obsidian-800 border border-obsidian-700/80 text-xs font-medium text-ivory transition"
           >
-            <LogIn className="w-3.5 h-3.5 text-cyan-400" />
+            <LogIn className="w-3.5 h-3.5 text-acid" />
             <span className="hidden sm:inline">Sign In</span>
           </button>
         )}

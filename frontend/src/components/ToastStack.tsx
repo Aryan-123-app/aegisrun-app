@@ -27,15 +27,15 @@ export function ToastStack({ toasts, onDismiss }: ToastStackProps) {
               ? 'border-amber-500/40 bg-obsidian-850/95'
               : t.tone === 'error'
                 ? 'border-rose-500/40 bg-obsidian-850/95'
-                : 'border-cyan-500/35 bg-obsidian-850/95';
+                : 'border-acid/35 bg-obsidian-850/95';
         const iconColor =
           t.tone === 'success'
-            ? 'text-emerald-400'
+            ? 'text-acid'
             : t.tone === 'warning'
               ? 'text-amber-400'
               : t.tone === 'error'
                 ? 'text-rose-400'
-                : 'text-cyan-400';
+                : 'text-acid';
 
         return (
           <div
@@ -44,15 +44,15 @@ export function ToastStack({ toasts, onDismiss }: ToastStackProps) {
           >
             <Icon className={`w-4 h-4 shrink-0 mt-0.5 ${iconColor}`} />
             <div className="flex-1 min-w-0">
-              <div className="text-xs font-semibold text-white">{t.title}</div>
+              <div className="text-xs font-semibold text-ivory">{t.title}</div>
               {t.description && (
-                <div className="text-[11px] text-slate-400 mt-0.5 truncate">{t.description}</div>
+                <div className="text-[11px] text-sage-light mt-0.5 truncate">{t.description}</div>
               )}
             </div>
             <button
               type="button"
               onClick={() => onDismiss(t.id)}
-              className="text-slate-500 hover:text-slate-200 transition"
+              className="text-sage hover:text-ivory-muted transition"
             >
               <X className="w-3.5 h-3.5" />
             </button>

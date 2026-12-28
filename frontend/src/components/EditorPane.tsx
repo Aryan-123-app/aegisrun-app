@@ -31,27 +31,27 @@ const defineAegisTheme: BeforeMount = (monaco) => {
     base: 'vs-dark',
     inherit: true,
     rules: [
-      { token: 'comment', foreground: '6b7280', fontStyle: 'italic' },
-      { token: 'keyword', foreground: '38bdf8' },
-      { token: 'string', foreground: '4ade80' },
-      { token: 'number', foreground: 'fbbf24' },
-      { token: 'type', foreground: 'c084fc' },
-      { token: 'delimiter', foreground: '94a3b8' },
+      { token: 'comment', foreground: '65766B', fontStyle: 'italic' },
+      { token: 'keyword', foreground: 'B8F36B' },
+      { token: 'string', foreground: 'D8E6B8' },
+      { token: 'number', foreground: 'E9C46A' },
+      { token: 'type', foreground: '9FB8A8' },
+      { token: 'delimiter', foreground: '8B9C91' },
     ],
     colors: {
-      'editor.background': '#18191d',
-      'editor.foreground': '#eceef2',
-      'editorLineNumber.foreground': '#4b5563',
-      'editorLineNumber.activeForeground': '#cbd5e1',
-      'editor.lineHighlightBackground': '#202229',
+      'editor.background': '#161E1C',
+      'editor.foreground': '#E9E8E1',
+      'editorLineNumber.foreground': '#4B5950',
+      'editorLineNumber.activeForeground': '#E9E8E1',
+      'editor.lineHighlightBackground': '#1C2623',
       'editor.lineHighlightBorder': '#00000000',
-      'editor.selectionBackground': '#0891b244',
-      'editorCursor.foreground': '#22d3ee',
-      'editorIndentGuide.background1': '#262932',
-      'editorIndentGuide.activeBackground1': '#3b404e',
-      'editorWidget.background': '#1c1e23',
-      'editorWidget.border': '#31353f',
-      'editorGutter.background': '#18191d',
+      'editor.selectionBackground': '#B8F36B2E',
+      'editorCursor.foreground': '#B8F36B',
+      'editorIndentGuide.background1': '#24302C',
+      'editorIndentGuide.activeBackground1': '#65766B',
+      'editorWidget.background': '#1A2321',
+      'editorWidget.border': '#2F3E39',
+      'editorGutter.background': '#161E1C',
     },
   });
 };
@@ -99,11 +99,11 @@ export function EditorPane({
       {/* Top Green-Accent `</> Code` Header Bar */}
       <div className="h-10 shrink-0 px-3 border-b border-obsidian-700/75 bg-obsidian-800/80 flex items-center justify-between gap-2 select-none">
         <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-white">
-            <Code2 className="w-3.5 h-3.5 text-emerald-400" />
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-ivory">
+            <Code2 className="w-3.5 h-3.5 text-acid" />
             Code
           </span>
-          <span className="hidden sm:inline-flex items-center gap-1 text-[10.5px] font-mono text-slate-400 px-1.5 py-0.5 rounded bg-obsidian-900/90 border border-obsidian-700/70">
+          <span className="hidden sm:inline-flex items-center gap-1 text-[10.5px] font-mono text-sage-light px-1.5 py-0.5 rounded bg-obsidian-900/90 border border-obsidian-700/70">
             {meta.filename}
           </span>
         </div>
@@ -112,7 +112,7 @@ export function EditorPane({
           type="button"
           onClick={onToggleMaximize}
           title={isMaximized ? 'Restore Split' : 'Expand Code Editor'}
-          className="w-7 h-7 inline-flex items-center justify-center rounded-md text-slate-400 hover:text-white hover:bg-obsidian-750 transition"
+          className="w-7 h-7 inline-flex items-center justify-center rounded-md text-sage-light hover:text-ivory hover:bg-obsidian-750 transition"
         >
           {isMaximized ? (
             <Minimize2 className="w-3.5 h-3.5" />
@@ -131,16 +131,16 @@ export function EditorPane({
               aria-label="Select programming language"
               value={language}
               onChange={(e) => onSelectLanguage(e.target.value as Language)}
-              className="appearance-none bg-transparent hover:bg-obsidian-750/70 rounded-md pl-5.5 pr-6 py-1 text-xs font-medium text-slate-200 focus:outline-none transition cursor-pointer"
+              className="appearance-none bg-transparent hover:bg-obsidian-750/70 rounded-md pl-5.5 pr-6 py-1 text-xs font-medium text-ivory-muted focus:outline-none transition cursor-pointer"
               style={{ paddingLeft: '20px' }}
             >
               {LANGUAGES.map((l) => (
-                <option key={l.id} value={l.id} className="bg-obsidian-850 text-slate-100">
+                <option key={l.id} value={l.id} className="bg-obsidian-850 text-ivory">
                   {l.label} {l.version}
                 </option>
               ))}
             </select>
-            <ChevronDown className="w-3 h-3 text-slate-400 pointer-events-none absolute right-1.5" />
+            <ChevronDown className="w-3 h-3 text-sage-light pointer-events-none absolute right-1.5" />
           </div>
         </div>
 
@@ -149,7 +149,7 @@ export function EditorPane({
             type="button"
             onClick={handleFormat}
             title="Format Document"
-            className="w-7 h-7 inline-flex items-center justify-center rounded-md text-slate-400 hover:text-white hover:bg-obsidian-750 transition"
+            className="w-7 h-7 inline-flex items-center justify-center rounded-md text-sage-light hover:text-ivory hover:bg-obsidian-750 transition"
           >
             <AlignLeft className="w-3.5 h-3.5" />
           </button>
@@ -157,7 +157,7 @@ export function EditorPane({
             type="button"
             onClick={onCopyCode}
             title="Copy Code"
-            className="w-7 h-7 inline-flex items-center justify-center rounded-md text-slate-400 hover:text-white hover:bg-obsidian-750 transition"
+            className="w-7 h-7 inline-flex items-center justify-center rounded-md text-sage-light hover:text-ivory hover:bg-obsidian-750 transition"
           >
             <Copy className="w-3.5 h-3.5" />
           </button>
@@ -165,7 +165,7 @@ export function EditorPane({
             type="button"
             onClick={onReset}
             title="Reset to Starter Code"
-            className="w-7 h-7 inline-flex items-center justify-center rounded-md text-slate-400 hover:text-white hover:bg-obsidian-750 transition"
+            className="w-7 h-7 inline-flex items-center justify-center rounded-md text-sage-light hover:text-ivory hover:bg-obsidian-750 transition"
           >
             <RotateCcw className="w-3.5 h-3.5" />
           </button>
@@ -203,12 +203,12 @@ export function EditorPane({
       </div>
 
       {/* Bottom LeetCode Status Strip */}
-      <div className="h-7 shrink-0 px-3 border-t border-obsidian-700/60 bg-obsidian-875 flex items-center justify-between text-[11px] font-mono text-slate-500 select-none">
+      <div className="h-7 shrink-0 px-3 border-t border-obsidian-700/60 bg-obsidian-875 flex items-center justify-between text-[11px] font-mono text-sage select-none">
         <div className="flex items-center gap-2">
           <span className="inline-flex items-center gap-1.5">
             <span
               className={`w-1.5 h-1.5 rounded-full ${
-                savedState === 'saved' ? 'bg-emerald-500/80' : 'bg-amber-400'
+                savedState === 'saved' ? 'bg-acid/85' : 'bg-amber-400'
               }`}
             />
             {savedState === 'saved' ? 'Saved' : 'Unsaved'}

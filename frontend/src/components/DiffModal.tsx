@@ -32,13 +32,13 @@ export function DiffModal({ entry, currentCode, onRestore, onClose }: DiffModalP
         <div className="px-4 py-3 border-b border-obsidian-700/80 bg-obsidian-800/80 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 flex-wrap">
             <GitCompare className="w-4 h-4 text-amber-400" />
-            <span className="text-sm font-semibold text-white">
+            <span className="text-sm font-semibold text-ivory">
               Compare Submission vs Current Editor
             </span>
             <span className={`text-[10.5px] font-semibold px-2 py-0.5 rounded-full border ${verdictMeta.badge}`}>
               {entry.result.verdict}
             </span>
-            <span className="text-[11px] font-mono text-slate-400">
+            <span className="text-[11px] font-mono text-sage-light">
               Left: Submitted ({entry.language}) · Right: Current Editor
             </span>
           </div>
@@ -50,7 +50,7 @@ export function DiffModal({ entry, currentCode, onRestore, onClose }: DiffModalP
                 onRestore(entry);
                 onClose();
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-medium bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/35 text-cyan-300 transition"
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-xs font-medium bg-acid/12 hover:bg-acid/25 border border-acid/35 text-acid transition"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               Restore Submitted Code
@@ -58,7 +58,7 @@ export function DiffModal({ entry, currentCode, onRestore, onClose }: DiffModalP
             <button
               type="button"
               onClick={onClose}
-              className="w-7 h-7 inline-flex items-center justify-center rounded-md text-slate-400 hover:text-white hover:bg-obsidian-750 transition"
+              className="w-7 h-7 inline-flex items-center justify-center rounded-md text-sage-light hover:text-ivory hover:bg-obsidian-750 transition"
             >
               <X className="w-4 h-4" />
             </button>

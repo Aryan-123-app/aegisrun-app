@@ -49,11 +49,11 @@ export function SettingsModal({
               onClick={() => onChangeMode('settings')}
               className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition ${
                 mode === 'settings'
-                  ? 'bg-obsidian-750 text-white'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'bg-obsidian-750 text-ivory'
+                  : 'text-sage-light hover:text-ivory-muted'
               }`}
             >
-              <Settings className="w-3.5 h-3.5 text-cyan-400" />
+              <Settings className="w-3.5 h-3.5 text-acid" />
               Editor
             </button>
             <button
@@ -61,8 +61,8 @@ export function SettingsModal({
               onClick={() => onChangeMode('shortcuts')}
               className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition ${
                 mode === 'shortcuts'
-                  ? 'bg-obsidian-750 text-white'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'bg-obsidian-750 text-ivory'
+                  : 'text-sage-light hover:text-ivory-muted'
               }`}
             >
               <Keyboard className="w-3.5 h-3.5 text-amber-400" />
@@ -73,7 +73,7 @@ export function SettingsModal({
           <button
             type="button"
             onClick={onClose}
-            className="w-7 h-7 inline-flex items-center justify-center rounded-md text-slate-400 hover:text-white hover:bg-obsidian-750 transition"
+            className="w-7 h-7 inline-flex items-center justify-center rounded-md text-sage-light hover:text-ivory hover:bg-obsidian-750 transition"
           >
             <X className="w-4 h-4" />
           </button>
@@ -84,15 +84,15 @@ export function SettingsModal({
             <>
               <div className="flex items-center justify-between">
                 <div>
-                  <div className="font-medium text-slate-100">Font Size</div>
-                  <div className="text-[11px] text-slate-500">Monaco editor font size (px)</div>
+                  <div className="font-medium text-ivory">Font Size</div>
+                  <div className="text-[11px] text-sage">Monaco editor font size (px)</div>
                 </div>
                 <select
                   value={settings.fontSize}
                   onChange={(e) =>
                     onChangeSettings({ ...settings, fontSize: Number(e.target.value) })
                   }
-                  className="bg-obsidian-900 border border-obsidian-700 rounded-md px-2.5 py-1.5 font-mono text-slate-100 focus:outline-none focus:border-cyan-500/60"
+                  className="bg-obsidian-900 border border-obsidian-700 rounded-md px-2.5 py-1.5 font-mono text-ivory focus:outline-none focus:border-acid/60"
                 >
                   {[12, 13, 13.5, 14, 15, 16, 18].map((s) => (
                     <option key={s} value={s}>
@@ -104,8 +104,8 @@ export function SettingsModal({
 
               <div className="flex items-center justify-between">
                 <div>
-                  <div className="font-medium text-slate-100">Tab Size</div>
-                  <div className="text-[11px] text-slate-500">Spaces per indentation level</div>
+                  <div className="font-medium text-ivory">Tab Size</div>
+                  <div className="text-[11px] text-sage">Spaces per indentation level</div>
                 </div>
                 <div className="flex items-center bg-obsidian-900 border border-obsidian-700 rounded-md p-0.5">
                   {[2, 4].map((t) => (
@@ -115,8 +115,8 @@ export function SettingsModal({
                       onClick={() => onChangeSettings({ ...settings, tabSize: t })}
                       className={`px-3 py-1 rounded text-xs font-mono transition ${
                         settings.tabSize === t
-                          ? 'bg-cyan-500/20 text-cyan-300'
-                          : 'text-slate-400 hover:text-white'
+                          ? 'bg-acid/18 text-acid'
+                          : 'text-sage-light hover:text-ivory'
                       }`}
                     >
                       {t}
@@ -183,8 +183,8 @@ export function SettingsModal({
               ).map((item) => (
                 <div key={item.key} className="flex items-center justify-between">
                   <div>
-                    <div className="font-medium text-slate-100">{item.title}</div>
-                    <div className="text-[11px] text-slate-500">{item.desc}</div>
+                    <div className="font-medium text-ivory">{item.title}</div>
+                    <div className="text-[11px] text-sage">{item.desc}</div>
                   </div>
                   <button
                     type="button"
@@ -192,7 +192,7 @@ export function SettingsModal({
                     aria-checked={item.checked}
                     onClick={item.toggle}
                     className={`w-9 h-5 rounded-full transition relative ${
-                      item.checked ? 'bg-cyan-500' : 'bg-obsidian-700'
+                      item.checked ? 'bg-acid' : 'bg-obsidian-700'
                     }`}
                   >
                     <span
@@ -211,8 +211,8 @@ export function SettingsModal({
                   key={s.keys}
                   className="flex items-center justify-between gap-3 py-1.5 border-b border-obsidian-700/50 last:border-none"
                 >
-                  <span className="text-slate-300">{s.desc}</span>
-                  <kbd className="shrink-0 px-2 py-1 rounded bg-obsidian-900 border border-obsidian-700 font-mono text-[11px] text-cyan-300">
+                  <span className="text-ivory-muted">{s.desc}</span>
+                  <kbd className="shrink-0 px-2 py-1 rounded bg-obsidian-900 border border-obsidian-700 font-mono text-[11px] text-acid">
                     {s.keys}
                   </kbd>
                 </div>

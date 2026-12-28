@@ -58,7 +58,7 @@ function renderInlineCode(text: string): ReactNode[] {
       return (
         <code
           key={i}
-          className="px-1.5 py-[1px] mx-0.5 rounded bg-obsidian-750/90 border border-obsidian-700 font-mono text-[12px] text-slate-100"
+          className="px-1.5 py-[1px] mx-0.5 rounded bg-obsidian-750/90 border border-obsidian-700 font-mono text-[12px] text-ivory"
         >
           {part.slice(1, -1)}
         </code>
@@ -75,7 +75,7 @@ function renderDescription(desc: string): ReactNode {
     const allBullets = lines.every((l) => l.trim().startsWith('- '));
     if (allBullets) {
       return (
-        <ul key={idx} className="space-y-2 pl-4 list-disc marker:text-slate-500 text-slate-200/95">
+        <ul key={idx} className="space-y-2 pl-4 list-disc marker:text-sage text-ivory-muted/95">
           {lines.map((l, li) => (
             <li key={li} className="leading-relaxed">
               {renderInlineCode(l.trim().slice(2))}
@@ -85,7 +85,7 @@ function renderDescription(desc: string): ReactNode {
       );
     }
     return (
-      <p key={idx} className="text-slate-200/95 leading-[1.7] whitespace-pre-line">
+      <p key={idx} className="text-ivory-muted/95 leading-[1.7] whitespace-pre-line">
         {lines.map((l, li) => (
           <span key={li}>
             {li > 0 && <br />}
@@ -154,11 +154,11 @@ export function ProblemPane({
             onClick={() => setTab('description')}
             className={`inline-flex items-center gap-1.5 px-2.5 h-7 rounded-md text-xs font-medium transition shrink-0 ${
               tab === 'description'
-                ? 'bg-obsidian-700/80 text-white shadow-sm'
-                : 'text-slate-400 hover:text-slate-200 hover:bg-obsidian-750/60'
+                ? 'bg-obsidian-700/80 text-ivory shadow-sm'
+                : 'text-sage-light hover:text-ivory-muted hover:bg-obsidian-750/60'
             }`}
           >
-            <BookOpen className="w-3.5 h-3.5 text-cyan-400" />
+            <BookOpen className="w-3.5 h-3.5 text-acid" />
             Description
           </button>
           <button
@@ -166,8 +166,8 @@ export function ProblemPane({
             onClick={() => setTab('editorial')}
             className={`inline-flex items-center gap-1.5 px-2.5 h-7 rounded-md text-xs font-medium transition shrink-0 ${
               tab === 'editorial'
-                ? 'bg-obsidian-700/80 text-white shadow-sm'
-                : 'text-slate-400 hover:text-slate-200 hover:bg-obsidian-750/60'
+                ? 'bg-obsidian-700/80 text-ivory shadow-sm'
+                : 'text-sage-light hover:text-ivory-muted hover:bg-obsidian-750/60'
             }`}
           >
             <Sparkles className="w-3.5 h-3.5 text-amber-400" />
@@ -178,14 +178,14 @@ export function ProblemPane({
             onClick={() => setTab('submissions')}
             className={`inline-flex items-center gap-1.5 px-2.5 h-7 rounded-md text-xs font-medium transition shrink-0 ${
               tab === 'submissions'
-                ? 'bg-obsidian-700/80 text-white shadow-sm'
-                : 'text-slate-400 hover:text-slate-200 hover:bg-obsidian-750/60'
+                ? 'bg-obsidian-700/80 text-ivory shadow-sm'
+                : 'text-sage-light hover:text-ivory-muted hover:bg-obsidian-750/60'
             }`}
           >
-            <History className="w-3.5 h-3.5 text-sky-400" />
+            <History className="w-3.5 h-3.5 text-sage-light" />
             Submissions
             {problemHistory.length > 0 && (
-              <span className="text-[10px] font-mono px-1.5 rounded-full bg-obsidian-900 text-slate-300 border border-obsidian-700">
+              <span className="text-[10px] font-mono px-1.5 rounded-full bg-obsidian-900 text-ivory-muted border border-obsidian-700">
                 {problemHistory.length}
               </span>
             )}
@@ -196,7 +196,7 @@ export function ProblemPane({
           type="button"
           onClick={onToggleMaximize}
           title={isMaximized ? 'Restore Split' : 'Expand Problem Pane'}
-          className="w-7 h-7 shrink-0 inline-flex items-center justify-center rounded-md text-slate-400 hover:text-white hover:bg-obsidian-750 transition"
+          className="w-7 h-7 shrink-0 inline-flex items-center justify-center rounded-md text-sage-light hover:text-ivory hover:bg-obsidian-750 transition"
         >
           {isMaximized ? (
             <Minimize2 className="w-3.5 h-3.5" />
@@ -228,9 +228,9 @@ export function ProblemPane({
           <div className="p-4 rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-200 text-xs space-y-1.5">
             <div className="font-semibold text-sm">Unable to reach AegisRun API</div>
             <div className="text-rose-300/90 font-mono">{error}</div>
-            <div className="text-slate-400 pt-1">
-              Start Redis (<code className="text-slate-200">docker compose up -d</code>) and{' '}
-              <code className="text-slate-200">cmd/api</code>, then refresh this tab.
+            <div className="text-sage-light pt-1">
+              Start Redis (<code className="text-ivory-muted">docker compose up -d</code>) and{' '}
+              <code className="text-ivory-muted">cmd/api</code>, then refresh this tab.
             </div>
           </div>
         )}
@@ -240,12 +240,12 @@ export function ProblemPane({
           <div className="space-y-5 animate-fade-up">
             {/* Title + Solved Badge */}
             <div className="flex items-start justify-between gap-3">
-              <h1 className="text-[20px] font-semibold text-white tracking-tight leading-snug">
+              <h1 className="text-[20px] font-semibold text-ivory tracking-tight leading-snug">
                 {extra ? `${extra.number}. ` : ''}
                 {problem.title}
               </h1>
               {isSolved && (
-                <span className="shrink-0 inline-flex items-center gap-1 text-xs font-medium text-emerald-400 mt-1">
+                <span className="shrink-0 inline-flex items-center gap-1 text-xs font-medium text-acid mt-1">
                   Solved
                   <CheckCircle2 className="w-3.5 h-3.5" />
                 </span>
@@ -268,8 +268,8 @@ export function ProblemPane({
                     onClick={() => setShowTopics((v) => !v)}
                     className={`inline-flex items-center gap-1 text-[11px] font-medium px-2.5 py-0.5 rounded-full border transition ${
                       showTopics
-                        ? 'bg-cyan-500/15 text-cyan-300 border-cyan-500/35'
-                        : 'bg-obsidian-800 text-slate-300 border-obsidian-700 hover:bg-obsidian-750'
+                        ? 'bg-acid/12 text-acid border-acid/35'
+                        : 'bg-obsidian-800 text-ivory-muted border-obsidian-700 hover:bg-obsidian-750'
                     }`}
                   >
                     <Tag className="w-3 h-3" />
@@ -281,7 +281,7 @@ export function ProblemPane({
                     className={`inline-flex items-center gap-1 text-[11px] font-medium px-2.5 py-0.5 rounded-full border transition ${
                       showHint
                         ? 'bg-amber-500/15 text-amber-300 border-amber-500/35'
-                        : 'bg-obsidian-800 text-slate-300 border-obsidian-700 hover:bg-obsidian-750'
+                        : 'bg-obsidian-800 text-ivory-muted border-obsidian-700 hover:bg-obsidian-750'
                     }`}
                   >
                     <Lightbulb className="w-3 h-3" />
@@ -296,7 +296,7 @@ export function ProblemPane({
                 {extra.topics.map((topic) => (
                   <span
                     key={topic}
-                    className="text-[11px] px-2.5 py-1 rounded-md bg-obsidian-900 border border-obsidian-700 text-cyan-200 font-medium"
+                    className="text-[11px] px-2.5 py-1 rounded-md bg-obsidian-900 border border-obsidian-700 text-ivory font-medium"
                   >
                     {topic}
                   </span>
@@ -320,14 +320,14 @@ export function ProblemPane({
                 {problem.examples.map((ex, i) => (
                   <div key={i} className="space-y-2">
                     <div className="flex items-center justify-between">
-                      <h2 className="text-[13px] font-semibold text-white">
+                      <h2 className="text-[13px] font-semibold text-ivory">
                         Example {i + 1}:
                       </h2>
                       <div className="flex items-center gap-1.5">
                         <button
                           type="button"
                           onClick={() => onCopyText(`Example ${i + 1} input`, ex.input)}
-                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] text-slate-400 hover:text-slate-200 hover:bg-obsidian-800 transition"
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] text-sage-light hover:text-ivory-muted hover:bg-obsidian-800 transition"
                         >
                           <Copy className="w-3 h-3" />
                           Copy
@@ -335,7 +335,7 @@ export function ProblemPane({
                         <button
                           type="button"
                           onClick={() => onUseExampleInput(ex.input)}
-                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] text-cyan-400 hover:text-cyan-300 hover:bg-cyan-500/10 transition"
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] text-acid hover:text-acid hover:bg-acid/10 transition"
                         >
                           <Terminal className="w-3 h-3" />
                           Use as Testcase
@@ -345,16 +345,16 @@ export function ProblemPane({
 
                     <div className="pl-4 border-l-2 border-obsidian-600/80 space-y-1.5 font-mono text-[12.5px]">
                       <div className="flex items-start gap-2">
-                        <span className="font-semibold text-slate-200 shrink-0">Input:</span>
-                        <pre className="text-slate-300 whitespace-pre-wrap break-all">{ex.input}</pre>
+                        <span className="font-semibold text-ivory-muted shrink-0">Input:</span>
+                        <pre className="text-ivory-muted whitespace-pre-wrap break-all">{ex.input}</pre>
                       </div>
                       <div className="flex items-start gap-2">
-                        <span className="font-semibold text-slate-200 shrink-0">Output:</span>
+                        <span className="font-semibold text-ivory-muted shrink-0">Output:</span>
                         <pre className="text-emerald-300 whitespace-pre-wrap break-all">{ex.output}</pre>
                       </div>
                       {ex.explanation && (
-                        <div className="pt-1 font-sans text-[12.5px] text-slate-400">
-                          <span className="font-semibold text-slate-200 mr-1">Explanation:</span>
+                        <div className="pt-1 font-sans text-[12.5px] text-sage-light">
+                          <span className="font-semibold text-ivory-muted mr-1">Explanation:</span>
                           {renderInlineCode(ex.explanation)}
                         </div>
                       )}
@@ -367,11 +367,11 @@ export function ProblemPane({
             {/* Constraints */}
             {problem.constraints && problem.constraints.length > 0 && (
               <div className="space-y-2.5 pt-2">
-                <h2 className="text-[13px] font-semibold text-white">Constraints:</h2>
-                <ul className="space-y-1.5 pl-4 list-disc marker:text-slate-500">
+                <h2 className="text-[13px] font-semibold text-ivory">Constraints:</h2>
+                <ul className="space-y-1.5 pl-4 list-disc marker:text-sage">
                   {problem.constraints.map((c, i) => (
-                    <li key={i} className="text-[12.5px] text-slate-300">
-                      <code className="px-1.5 py-0.5 rounded bg-obsidian-900 border border-obsidian-700/80 font-mono text-[12px] text-slate-200">
+                    <li key={i} className="text-[12.5px] text-ivory-muted">
+                      <code className="px-1.5 py-0.5 rounded bg-obsidian-900 border border-obsidian-700/80 font-mono text-[12px] text-ivory-muted">
                         {c}
                       </code>
                     </li>
@@ -386,29 +386,29 @@ export function ProblemPane({
         {!loading && !error && tab === 'editorial' && problem && (
           <div className="space-y-5 animate-fade-up">
             <div>
-              <h2 className="text-base font-semibold text-white">Approach & Complexity</h2>
-              <p className="text-xs text-slate-400 mt-0.5">
+              <h2 className="text-base font-semibold text-ivory">Approach & Complexity</h2>
+              <p className="text-xs text-sage-light mt-0.5">
                 Reference strategy for {problem.title}
               </p>
             </div>
 
             {extra ? (
               <>
-                <div className="p-4 rounded-xl border border-obsidian-700 bg-obsidian-900/90 text-[13px] leading-relaxed text-slate-200">
+                <div className="p-4 rounded-xl border border-obsidian-700 bg-obsidian-900/90 text-[13px] leading-relaxed text-ivory-muted">
                   {extra.approach}
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
                   <div className="p-3.5 rounded-xl border border-obsidian-700 bg-obsidian-900">
-                    <div className="text-[10.5px] uppercase tracking-wider text-slate-500 font-semibold">
+                    <div className="text-[10.5px] uppercase tracking-wider text-sage font-semibold">
                       Time Complexity
                     </div>
-                    <div className="text-lg font-mono font-semibold text-cyan-300 mt-1">
+                    <div className="text-lg font-mono font-semibold text-acid mt-1">
                       {extra.timeComplexity}
                     </div>
                   </div>
                   <div className="p-3.5 rounded-xl border border-obsidian-700 bg-obsidian-900">
-                    <div className="text-[10.5px] uppercase tracking-wider text-slate-500 font-semibold">
+                    <div className="text-[10.5px] uppercase tracking-wider text-sage font-semibold">
                       Space Complexity
                     </div>
                     <div className="text-lg font-mono font-semibold text-emerald-300 mt-1">
@@ -429,8 +429,8 @@ export function ProblemPane({
                             onClick={() => setSolutionLang(l.id)}
                             className={`px-2 py-1 rounded-md text-[11px] font-medium transition ${
                               solutionLang === l.id
-                                ? 'bg-obsidian-700 text-white'
-                                : 'text-slate-400 hover:text-slate-200'
+                                ? 'bg-obsidian-700 text-ivory'
+                                : 'text-sage-light hover:text-ivory-muted'
                             }`}
                           >
                             {l.label}
@@ -442,7 +442,7 @@ export function ProblemPane({
                         <button
                           type="button"
                           onClick={() => setSolutionRevealed((v) => !v)}
-                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium bg-obsidian-750 hover:bg-obsidian-700 text-slate-200 border border-obsidian-700 transition"
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium bg-obsidian-750 hover:bg-obsidian-700 text-ivory-muted border border-obsidian-700 transition"
                         >
                           {solutionRevealed ? (
                             <>
@@ -451,7 +451,7 @@ export function ProblemPane({
                             </>
                           ) : (
                             <>
-                              <Eye className="w-3 h-3 text-cyan-400" />
+                              <Eye className="w-3 h-3 text-acid" />
                               Reveal
                             </>
                           )}
@@ -466,7 +466,7 @@ export function ProblemPane({
                                   REFERENCE_SOLUTIONS[problem.id][solutionLang],
                                 )
                               }
-                              className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] text-slate-300 hover:text-white hover:bg-obsidian-750 transition"
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] text-ivory-muted hover:text-ivory hover:bg-obsidian-750 transition"
                             >
                               <Copy className="w-3 h-3" />
                             </button>
@@ -478,7 +478,7 @@ export function ProblemPane({
                                   REFERENCE_SOLUTIONS[problem.id][solutionLang],
                                 )
                               }
-                              className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 transition"
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium bg-acid/12 hover:bg-emerald-500/25 border border-acid/35 text-emerald-300 transition"
                             >
                               <ArrowUpRight className="w-3 h-3" />
                               Load
@@ -490,7 +490,7 @@ export function ProblemPane({
 
                     <div className="relative p-3.5 overflow-x-auto">
                       <pre
-                        className={`font-mono text-[12px] leading-relaxed text-slate-200 whitespace-pre transition duration-200 ${
+                        className={`font-mono text-[12px] leading-relaxed text-ivory-muted whitespace-pre transition duration-200 ${
                           solutionRevealed ? '' : 'blur-[3px] opacity-45 select-none'
                         }`}
                       >
@@ -501,7 +501,7 @@ export function ProblemPane({
                           <button
                             type="button"
                             onClick={() => setSolutionRevealed(true)}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-obsidian-800/95 hover:bg-obsidian-750 border border-cyan-500/40 text-xs font-medium text-cyan-200 shadow-lg transition"
+                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-obsidian-800/95 hover:bg-obsidian-750 border border-acid/45 text-xs font-medium text-acid shadow-lg transition"
                           >
                             <Eye className="w-3.5 h-3.5" />
                             Reveal {LANGUAGES.find((l) => l.id === solutionLang)?.label} Solution
@@ -513,7 +513,7 @@ export function ProblemPane({
                 )}
               </>
             ) : (
-              <div className="text-xs text-slate-400">No editorial notes available yet.</div>
+              <div className="text-xs text-sage-light">No editorial notes available yet.</div>
             )}
           </div>
         )}
@@ -533,8 +533,8 @@ export function ProblemPane({
                         onClick={() => setVerdictFilter(f)}
                         className={`px-2 py-1 rounded-md text-[10.5px] font-medium border transition ${
                           verdictFilter === f
-                            ? 'bg-cyan-500/15 text-cyan-300 border-cyan-500/35'
-                            : 'bg-obsidian-850 text-slate-400 border-obsidian-700 hover:text-slate-200'
+                            ? 'bg-acid/12 text-acid border-acid/35'
+                            : 'bg-obsidian-850 text-sage-light border-obsidian-700 hover:text-ivory-muted'
                         }`}
                       >
                         {f === 'ALL' ? `All (${problemHistory.length})` : f}
@@ -546,7 +546,7 @@ export function ProblemPane({
                   type="button"
                   onClick={onClearHistory}
                   title="Clear all saved submissions"
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10.5px] font-medium text-slate-400 hover:text-rose-300 hover:bg-rose-500/10 border border-obsidian-700 hover:border-rose-500/30 transition"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10.5px] font-medium text-sage-light hover:text-rose-300 hover:bg-rose-500/10 border border-obsidian-700 hover:border-rose-500/30 transition"
                 >
                   <Trash2 className="w-3 h-3" />
                   Clear
@@ -555,7 +555,7 @@ export function ProblemPane({
             )}
 
             {filteredHistory.length === 0 ? (
-              <div className="py-16 text-center text-slate-500 text-xs space-y-2">
+              <div className="py-16 text-center text-sage text-xs space-y-2">
                 <History className="w-7 h-7 mx-auto text-obsidian-600" />
                 <div>
                   {problemHistory.length === 0
@@ -580,27 +580,27 @@ export function ProblemPane({
                           <span className={`w-1.5 h-1.5 rounded-full ${meta.dot}`} />
                           {entry.result.verdict}
                         </span>
-                        <span className="text-[11px] font-mono text-slate-500">
+                        <span className="text-[11px] font-mono text-sage">
                           {formatTime(entry.created_at)}
                         </span>
                       </div>
 
-                      <div className="mt-2.5 flex items-center flex-wrap gap-x-3 gap-y-1 text-[11px] font-mono text-slate-400">
-                        <span className="px-1.5 py-0.5 rounded bg-obsidian-800 border border-obsidian-700 text-slate-200 uppercase text-[10px]">
+                      <div className="mt-2.5 flex items-center flex-wrap gap-x-3 gap-y-1 text-[11px] font-mono text-sage-light">
+                        <span className="px-1.5 py-0.5 rounded bg-obsidian-800 border border-obsidian-700 text-ivory-muted uppercase text-[10px]">
                           {entry.language}
                         </span>
-                        <span className="capitalize text-slate-500">{entry.mode}</span>
+                        <span className="capitalize text-sage">{entry.mode}</span>
                         {entry.result.total_count > 0 && (
-                          <span className="text-slate-300">
+                          <span className="text-ivory-muted">
                             {entry.result.passed_count}/{entry.result.total_count}
                           </span>
                         )}
                         <span className="inline-flex items-center gap-1">
-                          <Clock className="w-3 h-3 text-slate-500" />
+                          <Clock className="w-3 h-3 text-sage" />
                           {entry.result.max_duration_ms}ms
                         </span>
                         <span className="inline-flex items-center gap-1">
-                          <Cpu className="w-3 h-3 text-slate-500" />
+                          <Cpu className="w-3 h-3 text-sage" />
                           {formatMB(entry.result.peak_memory_bytes)}
                         </span>
                       </div>
@@ -612,9 +612,9 @@ export function ProblemPane({
                             e.stopPropagation();
                             onRestoreCode(entry);
                           }}
-                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium bg-obsidian-800 hover:bg-obsidian-750 border border-obsidian-700 text-slate-200 transition"
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium bg-obsidian-800 hover:bg-obsidian-750 border border-obsidian-700 text-ivory-muted transition"
                         >
-                          <RotateCcw className="w-3 h-3 text-cyan-400" />
+                          <RotateCcw className="w-3 h-3 text-acid" />
                           Restore Code
                         </button>
                         <button
@@ -623,7 +623,7 @@ export function ProblemPane({
                             e.stopPropagation();
                             onCompareHistory(entry);
                           }}
-                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium bg-obsidian-800 hover:bg-obsidian-750 border border-obsidian-700 text-slate-200 transition"
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium bg-obsidian-800 hover:bg-obsidian-750 border border-obsidian-700 text-ivory-muted transition"
                         >
                           <GitCompare className="w-3 h-3 text-amber-400" />
                           Compare Diff
@@ -639,10 +639,10 @@ export function ProblemPane({
       </div>
 
       {/* Bottom LeetCode Micro-Toolbar */}
-      <div className="h-9 shrink-0 px-3 border-t border-obsidian-700/75 bg-obsidian-850/90 flex items-center justify-between text-[11px] text-slate-400 select-none">
+      <div className="h-9 shrink-0 px-3 border-t border-obsidian-700/75 bg-obsidian-850/90 flex items-center justify-between text-[11px] text-sage-light select-none">
         <div className="flex items-center gap-3 font-mono">
-          <span className="text-slate-400">
-            <span className="text-emerald-400 font-semibold">{solvedCount}</span>/{totalProblems} Solved
+          <span className="text-sage-light">
+            <span className="text-acid font-semibold">{solvedCount}</span>/{totalProblems} Solved
           </span>
         </div>
 
@@ -652,7 +652,7 @@ export function ProblemPane({
             onClick={onToggleStar}
             title={isStarred ? 'Remove bookmark' : 'Bookmark problem'}
             className={`w-7 h-7 inline-flex items-center justify-center rounded-md hover:bg-obsidian-750 transition ${
-              isStarred ? 'text-amber-400' : 'text-slate-400 hover:text-slate-200'
+              isStarred ? 'text-amber-400' : 'text-sage-light hover:text-ivory-muted'
             }`}
           >
             <Star className={`w-3.5 h-3.5 ${isStarred ? 'fill-amber-400' : ''}`} />
@@ -663,7 +663,7 @@ export function ProblemPane({
               problem && onCopyText('Problem title', `${extra ? `${extra.number}. ` : ''}${problem.title}`)
             }
             title="Copy problem title"
-            className="w-7 h-7 inline-flex items-center justify-center rounded-md text-slate-400 hover:text-slate-200 hover:bg-obsidian-750 transition"
+            className="w-7 h-7 inline-flex items-center justify-center rounded-md text-sage-light hover:text-ivory-muted hover:bg-obsidian-750 transition"
           >
             <Copy className="w-3.5 h-3.5" />
           </button>
@@ -671,7 +671,7 @@ export function ProblemPane({
             type="button"
             onClick={onOpenContact}
             title="Contact & Feedback"
-            className="w-7 h-7 inline-flex items-center justify-center rounded-md text-slate-400 hover:text-slate-200 hover:bg-obsidian-750 transition"
+            className="w-7 h-7 inline-flex items-center justify-center rounded-md text-sage-light hover:text-ivory-muted hover:bg-obsidian-750 transition"
           >
             <Mail className="w-3.5 h-3.5" />
           </button>
@@ -679,7 +679,7 @@ export function ProblemPane({
             type="button"
             onClick={onOpenShortcuts}
             title="Keyboard shortcuts"
-            className="w-7 h-7 inline-flex items-center justify-center rounded-md text-slate-400 hover:text-slate-200 hover:bg-obsidian-750 transition"
+            className="w-7 h-7 inline-flex items-center justify-center rounded-md text-sage-light hover:text-ivory-muted hover:bg-obsidian-750 transition"
           >
             <HelpCircle className="w-3.5 h-3.5" />
           </button>

@@ -92,12 +92,12 @@ export function AuthModal({ open, providers, onSuccess, onClose }: AuthModalProp
       <div className="relative w-full max-w-sm rounded-2xl border border-obsidian-700 bg-obsidian-875 shadow-2xl overflow-hidden animate-fade-up">
         <div className="px-5 pt-5 pb-4 flex items-start justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-cyan-500/25 to-emerald-500/20 border border-cyan-400/35 flex items-center justify-center">
-              <Shield className="w-4 h-4 text-cyan-300" />
+            <div className="w-8 h-8 rounded-lg bg-ivory/10 border border-ivory/25 flex items-center justify-center">
+              <Shield className="w-4 h-4 text-acid" />
             </div>
             <div>
-              <h2 className="text-sm font-semibold text-white">{title}</h2>
-              <p className="text-[11px] text-slate-400">
+              <h2 className="text-sm font-semibold text-ivory">{title}</h2>
+              <p className="text-[11px] text-sage-light">
                 {mode === 'forgot' || mode === 'reset'
                   ? 'We will email you a 6-digit verification code'
                   : 'Sync solved badges, drafts & submissions'}
@@ -107,7 +107,7 @@ export function AuthModal({ open, providers, onSuccess, onClose }: AuthModalProp
           <button
             type="button"
             onClick={onClose}
-            className="w-7 h-7 inline-flex items-center justify-center rounded-md text-slate-400 hover:text-white hover:bg-obsidian-750 transition"
+            className="w-7 h-7 inline-flex items-center justify-center rounded-md text-sage-light hover:text-ivory hover:bg-obsidian-750 transition"
           >
             <X className="w-4 h-4" />
           </button>
@@ -126,7 +126,7 @@ export function AuthModal({ open, providers, onSuccess, onClose }: AuthModalProp
                     setNotice(null);
                   }}
                   className={`py-1.5 rounded-md text-xs font-medium transition ${
-                    mode === m ? 'bg-obsidian-750 text-white' : 'text-slate-400 hover:text-slate-200'
+                    mode === m ? 'bg-obsidian-750 text-ivory' : 'text-sage-light hover:text-ivory-muted'
                   }`}
                 >
                   {m === 'login' ? 'Sign In' : 'Register'}
@@ -141,7 +141,7 @@ export function AuthModal({ open, providers, onSuccess, onClose }: AuthModalProp
                 setError(null);
                 setNotice(null);
               }}
-              className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-white transition"
+              className="inline-flex items-center gap-1.5 text-xs text-sage-light hover:text-ivory transition"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               Back to Sign In
@@ -155,7 +155,7 @@ export function AuthModal({ open, providers, onSuccess, onClose }: AuthModalProp
           )}
 
           {notice && (
-            <div className="p-2.5 rounded-lg border border-emerald-500/35 bg-emerald-500/10 text-[11.5px] text-emerald-200">
+            <div className="p-2.5 rounded-lg border border-acid/35 bg-emerald-500/10 text-[11.5px] text-emerald-200">
               {notice}
             </div>
           )}
@@ -199,7 +199,7 @@ export function AuthModal({ open, providers, onSuccess, onClose }: AuthModalProp
                 {providers.github && (
                   <a
                     href={`${API_BASE}/api/auth/github`}
-                    className="w-full h-9 rounded-lg bg-obsidian-800 hover:bg-obsidian-750 border border-obsidian-700 text-xs font-medium text-white inline-flex items-center justify-center gap-2 transition"
+                    className="w-full h-9 rounded-lg bg-obsidian-800 hover:bg-obsidian-750 border border-obsidian-700 text-xs font-medium text-ivory inline-flex items-center justify-center gap-2 transition"
                   >
                     <Github className="w-4 h-4" />
                     Continue with GitHub
@@ -207,7 +207,7 @@ export function AuthModal({ open, providers, onSuccess, onClose }: AuthModalProp
                 )}
               </div>
 
-              <div className="flex items-center gap-2 text-[10.5px] text-slate-500 uppercase tracking-wider">
+              <div className="flex items-center gap-2 text-[10.5px] text-sage uppercase tracking-wider">
                 <span className="flex-1 h-px bg-obsidian-700/80" />
                 or
                 <span className="flex-1 h-px bg-obsidian-700/80" />
@@ -217,20 +217,20 @@ export function AuthModal({ open, providers, onSuccess, onClose }: AuthModalProp
 
           <form onSubmit={handleSubmit} className="space-y-3">
             <div className="relative">
-              <Mail className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Mail className="w-3.5 h-3.5 text-sage absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="Email address"
-                className="w-full h-9 pl-9 pr-3 rounded-lg bg-obsidian-900 border border-obsidian-700 text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-cyan-500/60"
+                className="w-full h-9 pl-9 pr-3 rounded-lg bg-obsidian-900 border border-obsidian-700 text-xs text-ivory placeholder:text-sage focus:outline-none focus:border-acid/60"
               />
             </div>
 
             {mode === 'register' && (
               <div className="relative">
-                <UserIcon className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                <UserIcon className="w-3.5 h-3.5 text-sage absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   required
@@ -239,14 +239,14 @@ export function AuthModal({ open, providers, onSuccess, onClose }: AuthModalProp
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   placeholder="Username"
-                  className="w-full h-9 pl-9 pr-3 rounded-lg bg-obsidian-900 border border-obsidian-700 text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-cyan-500/60"
+                  className="w-full h-9 pl-9 pr-3 rounded-lg bg-obsidian-900 border border-obsidian-700 text-xs text-ivory placeholder:text-sage focus:outline-none focus:border-acid/60"
                 />
               </div>
             )}
 
             {mode === 'reset' && (
               <div className="relative">
-                <KeyRound className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                <KeyRound className="w-3.5 h-3.5 text-sage absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   required
@@ -254,14 +254,14 @@ export function AuthModal({ open, providers, onSuccess, onClose }: AuthModalProp
                   value={resetCode}
                   onChange={(e) => setResetCode(e.target.value.replace(/\D/g, ''))}
                   placeholder="6-digit code from email"
-                  className="w-full h-9 pl-9 pr-3 rounded-lg bg-obsidian-900 border border-obsidian-700 text-xs font-mono tracking-widest text-slate-100 placeholder:text-slate-500 placeholder:tracking-normal focus:outline-none focus:border-cyan-500/60"
+                  className="w-full h-9 pl-9 pr-3 rounded-lg bg-obsidian-900 border border-obsidian-700 text-xs font-mono tracking-widest text-ivory placeholder:text-sage placeholder:tracking-normal focus:outline-none focus:border-acid/60"
                 />
               </div>
             )}
 
             {mode !== 'forgot' && (
               <div className="relative">
-                <Lock className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                <Lock className="w-3.5 h-3.5 text-sage absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="password"
                   required
@@ -269,7 +269,7 @@ export function AuthModal({ open, providers, onSuccess, onClose }: AuthModalProp
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder={mode === 'reset' ? 'New password (min 6 chars)' : 'Password (min 6 chars)'}
-                  className="w-full h-9 pl-9 pr-3 rounded-lg bg-obsidian-900 border border-obsidian-700 text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-cyan-500/60"
+                  className="w-full h-9 pl-9 pr-3 rounded-lg bg-obsidian-900 border border-obsidian-700 text-xs text-ivory placeholder:text-sage focus:outline-none focus:border-acid/60"
                 />
               </div>
             )}
@@ -283,7 +283,7 @@ export function AuthModal({ open, providers, onSuccess, onClose }: AuthModalProp
                     setError(null);
                     setNotice(null);
                   }}
-                  className="text-[11px] text-cyan-400 hover:text-cyan-300 transition"
+                  className="text-[11px] text-acid hover:text-acid transition"
                 >
                   Forgot password?
                 </button>
@@ -293,7 +293,7 @@ export function AuthModal({ open, providers, onSuccess, onClose }: AuthModalProp
             <button
               type="submit"
               disabled={submitting || !providers.database}
-              className="w-full h-9 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-45 text-xs font-semibold text-white inline-flex items-center justify-center gap-1.5 transition"
+              className="w-full h-9 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-45 text-xs font-semibold text-ivory inline-flex items-center justify-center gap-1.5 transition"
             >
               {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
               {mode === 'login'

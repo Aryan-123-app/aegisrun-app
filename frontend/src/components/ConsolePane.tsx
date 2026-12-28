@@ -92,11 +92,11 @@ export function ConsolePane({
             onClick={() => onTabChange('testcase')}
             className={`inline-flex items-center gap-1.5 px-2.5 h-7 rounded-md text-xs font-medium transition shrink-0 ${
               activeTab === 'testcase'
-                ? 'bg-obsidian-700/80 text-white shadow-sm'
-                : 'text-slate-400 hover:text-slate-200 hover:bg-obsidian-750/60'
+                ? 'bg-obsidian-700/80 text-ivory shadow-sm'
+                : 'text-sage-light hover:text-ivory-muted hover:bg-obsidian-750/60'
             }`}
           >
-            <SquareCheckBig className="w-3.5 h-3.5 text-emerald-400" />
+            <SquareCheckBig className="w-3.5 h-3.5 text-acid" />
             Testcase
           </button>
 
@@ -105,13 +105,13 @@ export function ConsolePane({
             onClick={() => onTabChange('result')}
             className={`inline-flex items-center gap-1.5 px-2.5 h-7 rounded-md text-xs font-medium transition shrink-0 ${
               activeTab === 'result'
-                ? 'bg-obsidian-700/80 text-white shadow-sm'
-                : 'text-slate-400 hover:text-slate-200 hover:bg-obsidian-750/60'
+                ? 'bg-obsidian-700/80 text-ivory shadow-sm'
+                : 'text-sage-light hover:text-ivory-muted hover:bg-obsidian-750/60'
             }`}
           >
-            <TerminalSquare className="w-3.5 h-3.5 text-emerald-400" />
+            <TerminalSquare className="w-3.5 h-3.5 text-acid" />
             Test Result
-            {isBusy && <Loader2 className="w-3 h-3 animate-spin text-cyan-400" />}
+            {isBusy && <Loader2 className="w-3 h-3 animate-spin text-acid" />}
             {!isBusy && result && verdictMeta && (
               <span className={`w-1.5 h-1.5 rounded-full ${verdictMeta.dot}`} />
             )}
@@ -122,7 +122,7 @@ export function ConsolePane({
           type="button"
           onClick={onToggleMaximize}
           title={isMaximized ? 'Restore Split' : 'Expand Console'}
-          className="w-7 h-7 inline-flex items-center justify-center rounded-md text-slate-400 hover:text-white hover:bg-obsidian-750 transition"
+          className="w-7 h-7 inline-flex items-center justify-center rounded-md text-sage-light hover:text-ivory hover:bg-obsidian-750 transition"
         >
           {isMaximized ? (
             <Minimize2 className="w-3.5 h-3.5" />
@@ -152,8 +152,8 @@ export function ConsolePane({
                       key={tc.id}
                       className={`inline-flex items-center rounded-lg border transition ${
                         selected
-                          ? 'bg-obsidian-750 border-obsidian-600 text-white'
-                          : 'bg-obsidian-850 border-obsidian-700/70 text-slate-400 hover:text-slate-200'
+                          ? 'bg-obsidian-750 border-obsidian-600 text-ivory'
+                          : 'bg-obsidian-850 border-obsidian-700/70 text-sage-light hover:text-ivory-muted'
                       }`}
                     >
                       <button
@@ -168,7 +168,7 @@ export function ConsolePane({
                           type="button"
                           onClick={() => onRemoveTestcase(tc.id)}
                           title="Remove testcase"
-                          className="pr-2 pl-0.5 text-slate-500 hover:text-rose-400 transition"
+                          className="pr-2 pl-0.5 text-sage hover:text-rose-400 transition"
                         >
                           <X className="w-3 h-3" />
                         </button>
@@ -180,7 +180,7 @@ export function ConsolePane({
                   type="button"
                   onClick={onAddTestcase}
                   title="Add custom testcase"
-                  className="w-7 h-7 inline-flex items-center justify-center rounded-lg border border-dashed border-obsidian-700 text-slate-400 hover:text-white hover:border-slate-500 hover:bg-obsidian-800 transition"
+                  className="w-7 h-7 inline-flex items-center justify-center rounded-lg border border-dashed border-obsidian-700 text-sage-light hover:text-ivory hover:border-slate-500 hover:bg-obsidian-800 transition"
                 >
                   <Plus className="w-3.5 h-3.5" />
                 </button>
@@ -191,7 +191,7 @@ export function ConsolePane({
                   type="button"
                   onClick={() => onRunCustomCase(activeInputCase.input)}
                   disabled={isBusy}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/35 text-cyan-300 disabled:opacity-50 transition"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium bg-acid/12 hover:bg-acid/25 border border-acid/35 text-acid disabled:opacity-50 transition"
                 >
                   <Play className="w-3 h-3" />
                   Run this input
@@ -202,20 +202,20 @@ export function ConsolePane({
             {activeInputCase && (
               <div className="flex-1 flex flex-col gap-2.5 min-h-[120px]">
                 <div className="flex-1 flex flex-col">
-                  <label className="text-[11px] font-mono text-slate-400 mb-1.5">
+                  <label className="text-[11px] font-mono text-sage-light mb-1.5">
                     stdin =
                   </label>
                   <textarea
                     value={activeInputCase.input}
                     onChange={(e) => onUpdateTestcase(activeInputCase.id, e.target.value)}
                     placeholder="Enter input..."
-                    className="flex-1 min-h-[76px] w-full p-3 rounded-lg bg-obsidian-900 border border-obsidian-700/80 font-mono text-[12.5px] text-slate-100 focus:outline-none focus:border-cyan-500/60 resize-none"
+                    className="flex-1 min-h-[76px] w-full p-3 rounded-lg bg-obsidian-900 border border-obsidian-700/80 font-mono text-[12.5px] text-ivory focus:outline-none focus:border-acid/60 resize-none"
                   />
                 </div>
 
                 {activeInputCase.expected !== undefined && activeInputCase.expected !== '' && (
                   <div>
-                    <div className="text-[11px] font-mono text-slate-400 mb-1">
+                    <div className="text-[11px] font-mono text-sage-light mb-1">
                       expected output =
                     </div>
                     <pre className="p-2.5 rounded-lg bg-obsidian-900/70 border border-obsidian-700/60 font-mono text-[12.5px] text-emerald-300/90 whitespace-pre-wrap">
@@ -232,10 +232,10 @@ export function ConsolePane({
         {activeTab === 'result' && (
           <>
             {!result && !isBusy && !submitError && (
-              <div className="h-full min-h-[140px] flex flex-col items-center justify-center text-slate-500 gap-2">
+              <div className="h-full min-h-[140px] flex flex-col items-center justify-center text-sage gap-2">
                 <FlaskConical className="w-6 h-6 text-obsidian-600" />
-                <div className="text-[13px] text-slate-400">You must run your code first</div>
-                <div className="text-[11px] text-slate-500 font-mono">
+                <div className="text-[13px] text-sage-light">You must run your code first</div>
+                <div className="text-[11px] text-sage font-mono">
                   Ctrl+Enter to Run · Ctrl+Shift+Enter to Submit
                 </div>
               </div>
@@ -244,11 +244,11 @@ export function ConsolePane({
             {isBusy && !result && (
               <div className="h-full min-h-[140px] flex flex-col justify-center gap-3 max-w-md mx-auto animate-fade-up">
                 <div className="flex items-center justify-between">
-                  <div className="inline-flex items-center gap-2 text-cyan-300 font-medium text-sm">
+                  <div className="inline-flex items-center gap-2 text-acid font-medium text-sm">
                     <Loader2 className="w-4 h-4 animate-spin" />
                     Evaluating your solution...
                   </div>
-                  <span className="font-mono text-xs text-slate-400">
+                  <span className="font-mono text-xs text-sage-light">
                     {(elapsedMs / 1000).toFixed(1)}s
                   </span>
                 </div>
@@ -256,7 +256,7 @@ export function ConsolePane({
                 <div className="h-1.5 w-full rounded-full bg-obsidian-900 overflow-hidden border border-obsidian-700/60">
                   <div
                     className={`h-full rounded-full transition-all duration-150 ${
-                      elapsedPct > 80 ? 'bg-amber-400' : 'bg-cyan-400'
+                      elapsedPct > 80 ? 'bg-amber-400' : 'bg-acid'
                     }`}
                     style={{ width: `${Math.max(10, elapsedPct)}%` }}
                   />
@@ -271,7 +271,7 @@ export function ConsolePane({
                     {result.verdict}
                   </span>
                   {result.total_count > 0 && (
-                    <span className="text-xs font-mono text-slate-400">
+                    <span className="text-xs font-mono text-sage-light">
                       {result.passed_count} / {result.total_count} testcases passed
                     </span>
                   )}
@@ -280,33 +280,33 @@ export function ConsolePane({
                 {/* Clean Runtime & Memory Cards */}
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-2.5">
                   <div className="px-3 py-2.5 rounded-lg bg-obsidian-900 border border-obsidian-700/75">
-                    <div className="text-[10.5px] text-slate-500 flex items-center gap-1">
-                      <Clock className="w-3 h-3 text-cyan-400" />
+                    <div className="text-[10.5px] text-sage flex items-center gap-1">
+                      <Clock className="w-3 h-3 text-acid" />
                       Runtime
                     </div>
-                    <div className="text-sm font-mono font-semibold text-white mt-0.5">
+                    <div className="text-sm font-mono font-semibold text-ivory mt-0.5">
                       {result.max_duration_ms}{' '}
-                      <span className="text-xs font-normal text-slate-400">ms</span>
+                      <span className="text-xs font-normal text-sage-light">ms</span>
                     </div>
                   </div>
 
                   {result.peak_memory_bytes > 0 && (
                     <div className="px-3 py-2.5 rounded-lg bg-obsidian-900 border border-obsidian-700/75">
-                      <div className="text-[10.5px] text-slate-500 flex items-center justify-between">
+                      <div className="text-[10.5px] text-sage flex items-center justify-between">
                         <span className="inline-flex items-center gap-1">
-                          <Cpu className="w-3 h-3 text-emerald-400" />
+                          <Cpu className="w-3 h-3 text-acid" />
                           Memory
                         </span>
-                        <span className="font-mono text-[10px] text-slate-500">{memPct}%</span>
+                        <span className="font-mono text-[10px] text-sage">{memPct}%</span>
                       </div>
                       <div className="flex items-center gap-2 mt-0.5">
-                        <span className="text-sm font-mono font-semibold text-white">
+                        <span className="text-sm font-mono font-semibold text-ivory">
                           {formatMB(result.peak_memory_bytes)}
                         </span>
                         <div className="flex-1 h-1.5 rounded-full bg-obsidian-750 overflow-hidden">
                           <div
                             className={`h-full rounded-full ${
-                              memPct > 85 ? 'bg-rose-400' : memPct > 60 ? 'bg-amber-400' : 'bg-emerald-400'
+                              memPct > 85 ? 'bg-rose-400' : memPct > 60 ? 'bg-amber-400' : 'bg-acid'
                             }`}
                             style={{ width: `${Math.max(4, memPct)}%` }}
                           />
@@ -317,13 +317,13 @@ export function ConsolePane({
 
                   {result.compile_duration_ms !== undefined && result.compile_duration_ms > 0 && (
                     <div className="px-3 py-2.5 rounded-lg bg-obsidian-900 border border-obsidian-700/75">
-                      <div className="text-[10.5px] text-slate-500 flex items-center gap-1">
+                      <div className="text-[10.5px] text-sage flex items-center gap-1">
                         <Wrench className="w-3 h-3 text-amber-400" />
                         Compile Time
                       </div>
-                      <div className="text-sm font-mono font-semibold text-white mt-0.5">
+                      <div className="text-sm font-mono font-semibold text-ivory mt-0.5">
                         {result.compile_duration_ms}{' '}
-                        <span className="text-xs font-normal text-slate-400">ms</span>
+                        <span className="text-xs font-normal text-sage-light">ms</span>
                       </div>
                     </div>
                   )}
@@ -339,7 +339,7 @@ export function ConsolePane({
                       <button
                         type="button"
                         onClick={() => onCopyText('Compiler output', result.compile_output!)}
-                        className="inline-flex items-center gap-1 text-[11px] text-slate-400 hover:text-slate-200 transition"
+                        className="inline-flex items-center gap-1 text-[11px] text-sage-light hover:text-ivory-muted transition"
                       >
                         <Copy className="w-3 h-3" />
                         Copy
@@ -374,14 +374,14 @@ export function ConsolePane({
                               }}
                               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border font-mono text-[11.5px] transition ${
                                 selected
-                                  ? 'bg-obsidian-750 border-obsidian-600 text-white'
-                                  : 'bg-obsidian-850 border-obsidian-700/70 text-slate-400 hover:text-slate-200'
+                                  ? 'bg-obsidian-750 border-obsidian-600 text-ivory'
+                                  : 'bg-obsidian-850 border-obsidian-700/70 text-sage-light hover:text-ivory-muted'
                               }`}
                             >
-                              {tc.hidden && <Lock className="w-3 h-3 text-slate-500" />}
+                              {tc.hidden && <Lock className="w-3 h-3 text-sage" />}
                               <span
                                 className={`w-1.5 h-1.5 rounded-full ${
-                                  tc.passed ? 'bg-emerald-400' : 'bg-rose-400'
+                                  tc.passed ? 'bg-acid' : 'bg-rose-400'
                                 }`}
                               />
                               {tc.test_case_id === 0 ? 'Custom Run' : `Case ${tc.test_case_id}`}
@@ -400,8 +400,8 @@ export function ConsolePane({
                             onClick={() => setShowDiff((v) => !v)}
                             className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[11px] font-medium transition ${
                               showDiff
-                                ? 'bg-cyan-500/15 border-cyan-500/40 text-cyan-300'
-                                : 'bg-obsidian-850 border-obsidian-700 text-slate-300 hover:bg-obsidian-750'
+                                ? 'bg-acid/12 border-acid/45 text-acid'
+                                : 'bg-obsidian-850 border-obsidian-700 text-ivory-muted hover:bg-obsidian-750'
                             }`}
                           >
                             <Columns className="w-3 h-3" />
@@ -414,13 +414,13 @@ export function ConsolePane({
                       (activeResult.hidden ? (
                         <div className="p-4 rounded-lg border border-obsidian-700/80 bg-obsidian-900 flex items-center justify-between gap-3">
                           <div className="flex items-center gap-2.5">
-                            <Lock className="w-4 h-4 text-slate-400" />
+                            <Lock className="w-4 h-4 text-sage-light" />
                             <div>
-                              <div className="font-medium text-slate-200">
+                              <div className="font-medium text-ivory-muted">
                                 Hidden Test Case #{activeResult.test_case_id} —{' '}
                                 <span
                                   className={
-                                    activeResult.passed ? 'text-emerald-400' : 'text-rose-400'
+                                    activeResult.passed ? 'text-acid' : 'text-rose-400'
                                   }
                                 >
                                   {activeResult.verdict}
@@ -428,7 +428,7 @@ export function ConsolePane({
                               </div>
                             </div>
                           </div>
-                          <div className="font-mono text-[11px] text-slate-400 flex items-center gap-3 shrink-0">
+                          <div className="font-mono text-[11px] text-sage-light flex items-center gap-3 shrink-0">
                             <span>{activeResult.duration_ms}ms</span>
                           </div>
                         </div>
@@ -452,10 +452,10 @@ export function ConsolePane({
                         </div>
                       ) : (
                         <div className="space-y-2.5 font-mono">
-                          <div className="flex items-center gap-3 text-[11px] text-slate-400">
+                          <div className="flex items-center gap-3 text-[11px] text-sage-light">
                             <span
                               className={`inline-flex items-center gap-1 font-semibold ${
-                                activeResult.passed ? 'text-emerald-400' : 'text-rose-400'
+                                activeResult.passed ? 'text-acid' : 'text-rose-400'
                               }`}
                             >
                               {activeResult.passed ? (
@@ -471,11 +471,11 @@ export function ConsolePane({
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                             <div>
                               <div className="flex items-center justify-between mb-1">
-                                <span className="text-[10.5px] text-slate-500">Output</span>
+                                <span className="text-[10.5px] text-sage">Output</span>
                                 <button
                                   type="button"
                                   onClick={() => onCopyText('Output', activeResult.stdout ?? '')}
-                                  className="text-[10.5px] text-slate-500 hover:text-slate-200 transition"
+                                  className="text-[10.5px] text-sage hover:text-ivory-muted transition"
                                 >
                                   Copy
                                 </button>
@@ -483,7 +483,7 @@ export function ConsolePane({
                               <pre
                                 className={`p-2.5 rounded-lg bg-obsidian-900 border whitespace-pre-wrap min-h-[46px] ${
                                   activeResult.passed
-                                    ? 'border-obsidian-700/80 text-slate-100'
+                                    ? 'border-obsidian-700/80 text-ivory'
                                     : 'border-rose-500/35 text-rose-200'
                                 }`}
                               >
@@ -494,7 +494,7 @@ export function ConsolePane({
                             {activeResult.expected_output !== undefined &&
                               activeResult.expected_output !== '' && (
                                 <div>
-                                  <div className="text-[10.5px] text-slate-500 mb-1">Expected</div>
+                                  <div className="text-[10.5px] text-sage mb-1">Expected</div>
                                   <pre className="p-2.5 rounded-lg bg-obsidian-900 border border-obsidian-700/80 text-emerald-300 whitespace-pre-wrap min-h-[46px]">
                                     {activeResult.expected_output}
                                   </pre>

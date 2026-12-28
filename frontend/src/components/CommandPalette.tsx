@@ -128,24 +128,24 @@ export function CommandPalette({
   const renderIcon = (icon: CommandItem['icon']) => {
     switch (icon) {
       case 'run':
-        return <Play className="w-3.5 h-3.5 text-cyan-400" />;
+        return <Play className="w-3.5 h-3.5 text-ivory" />;
       case 'submit':
-        return <CloudUpload className="w-3.5 h-3.5 text-emerald-400" />;
+        return <CloudUpload className="w-3.5 h-3.5 text-acid" />;
       case 'fullscreen':
-        return <Maximize className="w-3.5 h-3.5 text-sky-400" />;
+        return <Maximize className="w-3.5 h-3.5 text-sage-light" />;
       case 'reset':
-        return <RotateCcw className="w-3.5 h-3.5 text-slate-400" />;
+        return <RotateCcw className="w-3.5 h-3.5 text-sage-light" />;
       case 'settings':
-        return <Settings className="w-3.5 h-3.5 text-slate-400" />;
+        return <Settings className="w-3.5 h-3.5 text-sage-light" />;
       case 'activity':
-        return <Trophy className="w-3.5 h-3.5 text-amber-400" />;
+        return <Trophy className="w-3.5 h-3.5 text-acid" />;
       case 'contact':
-        return <Mail className="w-3.5 h-3.5 text-indigo-400" />;
+        return <Mail className="w-3.5 h-3.5 text-acid" />;
       case 'lang':
-        return <Code2 className="w-3.5 h-3.5 text-sky-400" />;
+        return <Code2 className="w-3.5 h-3.5 text-sage-light" />;
       case 'problem':
       default:
-        return <BookOpen className="w-3.5 h-3.5 text-slate-300" />;
+        return <BookOpen className="w-3.5 h-3.5 text-ivory-muted" />;
     }
   };
 
@@ -154,7 +154,7 @@ export function CommandPalette({
       <div className="absolute inset-0 bg-black/65 backdrop-blur-[2px]" onClick={onClose} />
       <div className="relative w-full max-w-lg rounded-xl border border-obsidian-700 bg-obsidian-850 shadow-2xl overflow-hidden animate-fade-up">
         <div className="px-3.5 py-2.5 border-b border-obsidian-700 flex items-center gap-2.5">
-          <Search className="w-4 h-4 text-slate-400 shrink-0" />
+          <Search className="w-4 h-4 text-sage-light shrink-0" />
           <input
             type="text"
             autoFocus
@@ -164,16 +164,16 @@ export function CommandPalette({
               setActiveIdx(0);
             }}
             placeholder="Jump to problem, language, or action..."
-            className="flex-1 bg-transparent text-sm text-white placeholder:text-slate-500 focus:outline-none"
+            className="flex-1 bg-transparent text-sm text-ivory placeholder:text-sage focus:outline-none"
           />
-          <kbd className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-obsidian-900 border border-obsidian-700 text-slate-400">
+          <kbd className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-obsidian-900 border border-obsidian-700 text-sage-light">
             ESC
           </kbd>
         </div>
 
         <div className="max-h-[360px] overflow-y-auto p-1.5">
           {filtered.length === 0 ? (
-            <div className="py-10 text-center text-xs text-slate-500">
+            <div className="py-10 text-center text-xs text-sage">
               No matching commands.
             </div>
           ) : (
@@ -187,16 +187,16 @@ export function CommandPalette({
                   onClose();
                 }}
                 className={`w-full px-3 py-2 rounded-lg text-left flex items-center justify-between gap-3 transition ${
-                  idx === activeIdx ? 'bg-obsidian-750 text-white' : 'text-slate-300'
+                  idx === activeIdx ? 'bg-obsidian-750 text-ivory' : 'text-ivory-muted'
                 }`}
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   {renderIcon(item.icon)}
                   <span className="text-xs font-medium truncate">{item.label}</span>
-                  <span className="text-[10px] text-slate-500 font-mono">{item.group}</span>
+                  <span className="text-[10px] text-sage font-mono">{item.group}</span>
                 </div>
                 {item.hint && (
-                  <span className="text-[10.5px] font-mono text-slate-400 shrink-0">
+                  <span className="text-[10.5px] font-mono text-sage-light shrink-0">
                     {item.hint}
                   </span>
                 )}

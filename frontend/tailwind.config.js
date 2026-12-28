@@ -9,14 +9,28 @@ export default {
       },
       colors: {
         obsidian: {
-          950: '#0b0c0e',
-          900: '#111215',
-          875: '#18191d',
-          850: '#1c1e23',
-          800: '#22242a',
-          750: '#292c34',
-          700: '#31353f',
-          600: '#414654',
+          950: '#101615', // exact Obsidian background
+          900: '#131A19',
+          875: '#161E1C',
+          850: '#1A2321',
+          800: '#1F2A27',
+          750: '#26332F',
+          700: '#2F3E39',
+          600: '#42534B',
+        },
+        ivory: {
+          DEFAULT: '#E9E8E1', // exact Warm Ivory primary emblem & headings
+          muted: '#C8C8BF',
+        },
+        acid: {
+          DEFAULT: '#B8F36B', // exact Acid Lime selective signature accents
+          hover: '#C9F78B',
+          deep: '#8BC34A',
+        },
+        sage: {
+          DEFAULT: '#65766B', // exact Slate Green secondary details
+          light: '#8B9C91',
+          dark: '#4B5950',
         },
       },
       boxShadow: {

@@ -37,11 +37,11 @@ function formatReadableDate(d: Date): string {
 }
 
 function getIntensityColor(count: number): string {
-  if (count <= 0) return '#262930';
-  if (count === 1) return '#0e4429';
-  if (count <= 3) return '#006d32';
-  if (count <= 5) return '#26a641';
-  return '#39d353';
+  if (count <= 0) return '#1F2A27';
+  if (count === 1) return '#31493A';
+  if (count <= 3) return '#4F7B45';
+  if (count <= 5) return '#87B954';
+  return '#B8F36B';
 }
 
 /**
@@ -146,7 +146,7 @@ function SolvedDonut({
           cy={size / 2}
           r={r}
           fill="none"
-          stroke="#2c3038"
+          stroke="#26332F"
           strokeWidth={stroke}
         />
         {easyLen > 0 && (
@@ -155,7 +155,7 @@ function SolvedDonut({
             cy={size / 2}
             r={r}
             fill="none"
-            stroke="#22c55e"
+            stroke="#B8F36B"
             strokeWidth={stroke}
             strokeDasharray={`${easyLen} ${circ}`}
             strokeDashoffset={0}
@@ -190,11 +190,11 @@ function SolvedDonut({
         )}
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <div className="text-xl font-bold text-white leading-none tabular-nums">
+        <div className="text-xl font-bold text-ivory leading-none tabular-nums">
           {solvedTotal}
-          <span className="text-xs font-normal text-slate-500">/{total}</span>
+          <span className="text-xs font-normal text-sage">/{total}</span>
         </div>
-        <div className="text-[10px] font-medium text-slate-400 mt-1">Solved</div>
+        <div className="text-[10px] font-medium text-sage-light mt-1">Solved</div>
       </div>
     </div>
   );
@@ -235,9 +235,9 @@ export function ActivityModal({
       solved: stats.solved_by_difficulty.easy,
       total: stats.total_by_difficulty.easy,
       pts: '+10 pts',
-      textColor: 'text-emerald-400',
-      barBg: 'bg-emerald-500',
-      trackBg: 'bg-emerald-500/15',
+      textColor: 'text-acid',
+      barBg: 'bg-acid',
+      trackBg: 'bg-acid/12',
     },
     {
       label: 'Med.',
@@ -273,18 +273,18 @@ export function ActivityModal({
                 className="w-9 h-9 rounded-lg object-cover border border-obsidian-700"
               />
             ) : (
-              <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-amber-500/25 via-emerald-500/20 to-cyan-500/25 border border-obsidian-600 flex items-center justify-center text-sm font-semibold text-white uppercase">
-                {user ? user.username.slice(0, 1) : <Trophy className="w-4 h-4 text-amber-300" />}
+              <div className="w-9 h-9 rounded-lg bg-ivory/10 border border-ivory/25 flex items-center justify-center text-sm font-semibold text-ivory uppercase">
+                {user ? user.username.slice(0, 1) : <Trophy className="w-4 h-4 text-acid" />}
               </div>
             )}
             <div className="min-w-0">
-              <div className="text-sm font-semibold text-white flex items-center gap-2 truncate">
+              <div className="text-sm font-semibold text-ivory flex items-center gap-2 truncate">
                 <span className="truncate">{user ? user.username : 'Your Progress'}</span>
-                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/30 text-amber-300">
+                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-md bg-acid/12 border border-acid/35 text-acid">
                   {stats.total_points} pts
                 </span>
               </div>
-              <div className="text-[11px] text-slate-400">
+              <div className="text-[11px] text-sage-light">
                 {user ? 'Synced submission activity & points' : 'Local browser activity (sign in to sync)'}
               </div>
             </div>
@@ -297,7 +297,7 @@ export function ActivityModal({
                 onClick={onRefresh}
                 disabled={loading}
                 title="Refresh stats"
-                className="w-8 h-8 rounded-lg border border-obsidian-700/70 bg-obsidian-800 hover:bg-obsidian-750 text-slate-300 inline-flex items-center justify-center disabled:opacity-50 transition"
+                className="w-8 h-8 rounded-lg border border-obsidian-700/70 bg-obsidian-800 hover:bg-obsidian-750 text-ivory-muted inline-flex items-center justify-center disabled:opacity-50 transition"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
               </button>
@@ -306,7 +306,7 @@ export function ActivityModal({
               type="button"
               onClick={onClose}
               title="Close (Esc)"
-              className="w-8 h-8 rounded-lg border border-obsidian-700/70 bg-obsidian-800 hover:bg-obsidian-750 text-slate-300 inline-flex items-center justify-center transition"
+              className="w-8 h-8 rounded-lg border border-obsidian-700/70 bg-obsidian-800 hover:bg-obsidian-750 text-ivory-muted inline-flex items-center justify-center transition"
             >
               <X className="w-4 h-4" />
             </button>
@@ -332,10 +332,10 @@ export function ActivityModal({
                     <div key={row.label} className="space-y-1">
                       <div className="flex items-center justify-between text-xs gap-2">
                         <span className={`font-medium ${row.textColor}`}>{row.label}</span>
-                        <span className="text-slate-400 font-mono text-[11px] ml-auto">{row.pts}</span>
-                        <span className="text-white font-semibold tabular-nums">
+                        <span className="text-sage-light font-mono text-[11px] ml-auto">{row.pts}</span>
+                        <span className="text-ivory font-semibold tabular-nums">
                           {row.solved}
-                          <span className="text-slate-500 font-normal">/{row.total}</span>
+                          <span className="text-sage font-normal">/{row.total}</span>
                         </span>
                       </div>
                       <div className={`h-1.5 rounded-full overflow-hidden ${row.trackBg}`}>
@@ -354,44 +354,44 @@ export function ActivityModal({
             <div className="rounded-xl border border-obsidian-700/80 bg-obsidian-900/70 p-4 flex flex-col justify-between gap-3">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <div className="text-[11px] uppercase tracking-wider text-slate-400 font-medium">
+                  <div className="text-[11px] uppercase tracking-wider text-sage-light font-medium">
                     Total Points
                   </div>
-                  <div className="text-3xl font-bold text-white tabular-nums tracking-tight mt-0.5">
+                  <div className="text-3xl font-bold text-ivory tabular-nums tracking-tight mt-0.5">
                     {stats.total_points}
-                    <span className="text-sm font-medium text-amber-400 ml-1.5">pts</span>
+                    <span className="text-sm font-medium text-acid ml-1.5">pts</span>
                   </div>
                 </div>
-                <div className="w-9 h-9 rounded-lg bg-amber-500/15 border border-amber-500/30 flex items-center justify-center">
-                  <Award className="w-4.5 h-4.5 text-amber-300" />
+                <div className="w-9 h-9 rounded-lg bg-acid/12 border border-acid/30 flex items-center justify-center">
+                  <Award className="w-4.5 h-4.5 text-acid" />
                 </div>
               </div>
 
-              <div className="text-[11px] text-slate-400 font-mono">
-                Solved: <span className="text-slate-200">{stats.solved_points}</span> · Active days:{' '}
-                <span className="text-slate-200">{stats.activity_points}</span>{' '}
-                <span className="text-slate-500">(+5/day)</span>
+              <div className="text-[11px] text-sage-light font-mono">
+                Solved: <span className="text-ivory-muted">{stats.solved_points}</span> · Active days:{' '}
+                <span className="text-ivory-muted">{stats.activity_points}</span>{' '}
+                <span className="text-sage">(+5/day)</span>
               </div>
 
               <div className="grid grid-cols-3 gap-2 pt-2 border-t border-obsidian-800">
                 <div className="rounded-lg bg-obsidian-850/90 border border-obsidian-750 px-2.5 py-2">
-                  <div className="flex items-center gap-1 text-[10px] text-slate-400">
-                    <Flame className="w-3 h-3 text-amber-400" />
+                  <div className="flex items-center gap-1 text-[10px] text-sage-light">
+                    <Flame className="w-3 h-3 text-acid" />
                     Streak
                   </div>
-                  <div className="text-sm font-bold text-white tabular-nums mt-0.5">
+                  <div className="text-sm font-bold text-ivory tabular-nums mt-0.5">
                     {stats.current_streak}d
                   </div>
                 </div>
                 <div className="rounded-lg bg-obsidian-850/90 border border-obsidian-750 px-2.5 py-2">
-                  <div className="text-[10px] text-slate-400">Max Streak</div>
-                  <div className="text-sm font-bold text-white tabular-nums mt-0.5">
+                  <div className="text-[10px] text-sage-light">Max Streak</div>
+                  <div className="text-sm font-bold text-ivory tabular-nums mt-0.5">
                     {stats.max_streak}d
                   </div>
                 </div>
                 <div className="rounded-lg bg-obsidian-850/90 border border-obsidian-750 px-2.5 py-2">
-                  <div className="text-[10px] text-slate-400">Acceptance</div>
-                  <div className="text-sm font-bold text-emerald-400 tabular-nums mt-0.5">
+                  <div className="text-[10px] text-sage-light">Acceptance</div>
+                  <div className="text-sm font-bold text-acid tabular-nums mt-0.5">
                     {acceptanceRate}%
                   </div>
                 </div>
@@ -403,20 +403,20 @@ export function ActivityModal({
           <div className="rounded-xl border border-obsidian-700/80 bg-obsidian-900/70 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5">
               <div className="flex items-center gap-2">
-                <Calendar className="w-4 h-4 text-emerald-400" />
-                <span className="text-sm text-slate-200">
-                  <strong className="text-white tabular-nums">{stats.submissions_past_year}</strong>{' '}
+                <Calendar className="w-4 h-4 text-acid" />
+                <span className="text-sm text-ivory-muted">
+                  <strong className="text-ivory tabular-nums">{stats.submissions_past_year}</strong>{' '}
                   submission{stats.submissions_past_year === 1 ? '' : 's'} in the past one year
                 </span>
               </div>
-              <div className="flex items-center gap-3 text-[11px] text-slate-400">
+              <div className="flex items-center gap-3 text-[11px] text-sage-light">
                 <span>
                   Total active days:{' '}
-                  <strong className="text-slate-200 tabular-nums">{stats.total_active_days}</strong>
+                  <strong className="text-ivory-muted tabular-nums">{stats.total_active_days}</strong>
                 </span>
                 <span>
                   Max streak:{' '}
-                  <strong className="text-slate-200 tabular-nums">{stats.max_streak}</strong>
+                  <strong className="text-ivory-muted tabular-nums">{stats.max_streak}</strong>
                 </span>
               </div>
             </div>
@@ -433,7 +433,7 @@ export function ActivityModal({
                             if (!cell.dateKey) {
                               return <div key={dIdx} className="w-[10px] h-[10px]" />;
                             }
-                            const bg = cell.inRange ? getIntensityColor(cell.count) : '#1a1c21';
+                            const bg = cell.inRange ? getIntensityColor(cell.count) : '#141B19';
                             return (
                               <button
                                 key={cell.dateKey}
@@ -451,7 +451,7 @@ export function ActivityModal({
                         </div>
                       ))}
                     </div>
-                    <div className="text-[10px] text-slate-500 text-center font-medium select-none">
+                    <div className="text-[10px] text-sage text-center font-medium select-none">
                       {block.label}
                     </div>
                   </div>
@@ -461,15 +461,15 @@ export function ActivityModal({
 
             {/* Hover Tooltip & Legend */}
             <div className="mt-3 pt-2.5 border-t border-obsidian-800/80 flex flex-wrap items-center justify-between gap-2 text-[11px]">
-              <div className="text-slate-400 min-h-[16px]">
+              <div className="text-sage-light min-h-[16px]">
                 {hovered ? (
                   <span>
-                    <strong className="text-white">
+                    <strong className="text-ivory">
                       {hovered.count} submission{hovered.count === 1 ? '' : 's'}
                     </strong>{' '}
-                    on <span className="text-slate-200">{formatReadableDate(hovered.date)}</span>
+                    on <span className="text-ivory-muted">{formatReadableDate(hovered.date)}</span>
                     {hovered.accepted > 0 && (
-                      <span className="text-emerald-400">
+                      <span className="text-acid">
                         {' '}
                         · {hovered.accepted} accepted
                       </span>
@@ -483,7 +483,7 @@ export function ActivityModal({
                 )}
               </div>
 
-              <div className="flex items-center gap-1.5 text-[10px] text-slate-500 select-none">
+              <div className="flex items-center gap-1.5 text-[10px] text-sage select-none">
                 <span>Less</span>
                 {[0, 1, 2, 4, 6].map((lvl) => (
                   <span
@@ -499,7 +499,7 @@ export function ActivityModal({
 
           {!user && (
             <div className="rounded-xl border border-obsidian-700/70 bg-obsidian-800/40 px-4 py-3 flex items-center justify-between gap-3">
-              <div className="text-xs text-slate-300">
+              <div className="text-xs text-ivory-muted">
                 Sign in to save your points, streaks, and daily submission graph across all devices.
               </div>
               <button
@@ -508,7 +508,7 @@ export function ActivityModal({
                   onClose();
                   onOpenAuth();
                 }}
-                className="shrink-0 h-8 px-3 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/35 text-cyan-300 text-xs font-medium inline-flex items-center gap-1.5 transition"
+                className="shrink-0 h-8 px-3 rounded-lg bg-acid/12 hover:bg-acid/22 border border-acid/40 text-acid text-xs font-medium inline-flex items-center gap-1.5 transition"
               >
                 <LogIn className="w-3.5 h-3.5" />
                 Sign In

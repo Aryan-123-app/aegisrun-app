@@ -85,17 +85,17 @@ export function SnowfallOverlay({ enabled }: SnowfallOverlayProps) {
         }
 
         if (f.blur) {
-          // Soft bokeh glow reminiscent of LeetCode's winter overlay
+          // Soft Warm Ivory bokeh glow harmonized with Obsidian #101615 canvas
           const grad = ctx.createRadialGradient(swayX, f.y, 0, swayX, f.y, f.radius * 2.1);
-          grad.addColorStop(0, `rgba(226, 238, 255, ${f.opacity})`);
-          grad.addColorStop(0.5, `rgba(200, 224, 255, ${f.opacity * 0.42})`);
-          grad.addColorStop(1, 'rgba(200, 224, 255, 0)');
+          grad.addColorStop(0, `rgba(233, 232, 225, ${f.opacity})`);
+          grad.addColorStop(0.5, `rgba(184, 243, 107, ${f.opacity * 0.14})`);
+          grad.addColorStop(1, 'rgba(233, 232, 225, 0)');
           ctx.fillStyle = grad;
           ctx.beginPath();
           ctx.arc(swayX, f.y, f.radius * 2.1, 0, Math.PI * 2);
           ctx.fill();
         } else {
-          ctx.fillStyle = `rgba(235, 243, 255, ${f.opacity})`;
+          ctx.fillStyle = `rgba(233, 232, 225, ${f.opacity})`;
           ctx.beginPath();
           ctx.arc(swayX, f.y, f.radius, 0, Math.PI * 2);
           ctx.fill();
